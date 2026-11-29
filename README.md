@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="docs/assets/brand/banner.png" alt="EDGEkit: one editor for Cyberpunk 2077 modding, every EDGE tool built in, AI included. Built on Code - OSS, bundles REDcode, REDnode and REDagent, extensions from Open VSX." width="100%">
+  <img src="docs/assets/brand/banner.png" alt="EDGEkit: one editor for Cyberpunk 2077 modding, every EDGE tool built in, AI included. Built on Code - OSS, bundles REDcode and 7 more EDGE tools, extensions from Open VSX." width="100%">
 </p>
 
 <p align="center">
