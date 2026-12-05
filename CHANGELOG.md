@@ -6,6 +6,10 @@ How it is kept (the Edgemodders changelog convention, EDGEkit #4): a section per
 
 ## Unreleased
 
+**Changed**
+
+- The Welcome page's step about the EDGE tools calls REDcode a next-generation modding environment for Cyberpunk, and EDGEdeck a simple and powerful mod manager.
+
 ## 1.143.2 (2026-11-26)
 
 <!-- nexus
