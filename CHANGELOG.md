@@ -8,6 +8,7 @@ How it is kept (the Edgemodders changelog convention, EDGEkit #4): a section per
 
 **Changed**
 
+- The built-in extensions are brought up to their latest releases: REDcode for Cyberpunk 2077 0.10.18 (was 0.10.13), EDGEdeck 0.36.0 (was 0.34.2), EDGEmat 0.3.4 (was 0.3.3), EDGEwave 0.3.0 (was 0.2.0), EDGEhack 0.1.3 (was 0.1.2), EDGEfab 0.2.1 (was 0.1.0) and Redscript IDE 0.4.1 (was 0.4.0). Each one's changelog has the details.
 - The Welcome page's step about the EDGE tools calls REDcode a next-generation modding environment for Cyberpunk, and EDGEdeck a simple and powerful mod manager.
 
 ## 1.143.2 (2026-11-26)
