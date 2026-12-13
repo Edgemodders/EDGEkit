@@ -247,3 +247,100 @@ EDGEkit's way, VSCodium's in outline. **Built 2026-10-21** (`037046b`):
 | Unsigned installers | The app runs the installer itself, with no download mark from a browser, so SmartScreen should not stop it (unverified) |
 
 The other services in `product.json`: the extension gallery is Open VSX (set); telemetry is off (set); Settings Sync uses Microsoft's servers and stays off.
+
+## Remote control (proposed)
+
+**Design only, nothing built** (the user: "design first", 2026-12-13). EDGEmods asked in [#10](https://github.com/Edgemodders/EDGEkit/issues/10) (2026-12-09, with the owner's additions of 2026-12-10) for a **Remote control** mode: EDGEkit in a browser on another device, with every EDGE tool still running on the PC, reached through a Cloudflare quick tunnel and paired the way EDGEmobile pairs a phone. What the player sees, EDGEmobile's parts and EDGEmods' test of a plain Code - OSS server (S0) are in the issue and in [EDGEmods' editor design](https://edgemodders.github.io/EDGEmods/editor.html#remote-control-every-edge-tool-from-another-device-proposed). This section is EDGEkit's part: the answers to the issue's three questions, what EDGEkit found in its own checkout, the phases and the decisions left to the owner.
+
+### The pieces
+
+| Piece | What it is | Whose |
+|---|---|---|
+| The server | Code - OSS's server with its browser workbench (`vscode-reh-web-win32-x64`), built in the same checkout and run as the app, with every EDGEkit patch and the same built-in extensions | EDGEkit |
+| The host | A second `EDGEkit.exe` process with the tray icon. It starts and owns the server, the gatekeeper and `cloudflared`, and they stop when it stops (EDGEmobile's keeper) | EDGEkit |
+| The gatekeeper, tunnel keeper and pairing | EDGEmobile's, built and tested on a real phone: `edgemobile/server/web.mjs`, `phones.mjs`, `tunnel.mjs`, `keeper.mjs` (MIT) | Shared with EDGEmobile (question 3) |
+| The commands | **Start Remote Control**, **Stop Remote Control** and **Show the QR Code**, in the Command Palette and a menu. EDGEkit's own workbench code, as `edgekitFirstRun.ts`, which starts the host and talks to it | EDGEkit |
+| The loader | A fixed origin, for example `remote.edgemodders.ai`, that keeps a device's key, apart from EDGEmobile's | EDGEweb (the domains) |
+| The front door, My PCs, the password | EDGEmods' slices S3, S4 and S5 (below) | EDGEmods and EDGEkit |
+
+### Question 1: do the patch scripts apply to the server build?
+
+Mostly, yes. Read in the patched 1.143.1 checkout (`E:\Modding\EDGEkit-build\k5\vscode`) on 2026-12-13. Not built yet.
+
+| Script | On the server build |
+|---|---|
+| `brand.mjs` | Applies: the server reads the same `product.json`. Its names are already EDGEkit's: `serverApplicationName` `edgekit-server`, `serverDataFolderName` `.edgekit-server` |
+| `bundle.mjs` | Applies: the server's build (`build/gulpfile.reh.ts`) packs the extensions in `product.json`'s `builtInExtensions`, the list `bundle.mjs` fills. So the server gets the same pinned EDGE extensions as built-ins |
+| `remove-branding.mjs` | Applies: the browser workbench is built from the same messages |
+| `remove-copilot.mjs` | Probably applies. VSCodium builds its own servers with these patches. `gulpfile.reh.ts` names Copilot once; whether VSCodium's patch covers that line is unverified until the first build |
+| `patch-upstream.mjs`, the workbench edits | Apply: the onboarding, the Welcome page, the default theme, the AI features off and the Agents window's easter egg are all in `src/vs/workbench` and `src/vs/sessions`, which the browser workbench compiles too |
+| `patch-upstream.mjs`, `extensions.verifySignature` off | Applies, and is needed: the server installs and updates extensions itself (`platform/extensionManagement/node`) |
+| `patch-upstream.mjs`, the rest | Not used by the server, so harmless: the installer (`code.iss`), the Windows build and file details, the update service (`electron-main`), the Start menu tile |
+
+What the server build needs beyond the scripts:
+
+| Need | Why |
+|---|---|
+| **The webview origin** | Upstream's browser workbench loads every webview from Microsoft's CDN (`https://{{uuid}}.vscode-cdn.net/...`): `product.json`'s `webviewContentExternalBaseUrlTemplate`, which `brand.mjs` keeps from upstream (it names an upstream Insiders commit), else the same CDN with the app's own commit (`environmentService.ts`). EDGEkit's commits are not on that CDN, and every webview the EDGE tools open (EDGEdeck's page, EDGEmat, EDGEfab) would ask Microsoft's servers. EDGEmods' S0 test worked through it. EDGEkit must serve them from the PC. Choices: a second origin (a second quick tunnel, only for webviews; a quick tunnel has no `{{uuid}}` subdomains, so webviews would share that origin with each other but not with the workbench), or the workbench's own origin, as code-server does (simpler, but a webview could then reach the workbench). Unverified which works in the loader's frame |
+| **Its own data and extensions folders** | Issue #10 proposes the desktop app's `--extensions-dir`. Two processes updating one folder, with a running extension host holding its files on Windows, could leave an update half done (unverified). Proposed instead: the server's own folders under `.edgekit-server`, with the EDGE extensions as its built-ins and the same updates from Open VSX |
+| **Settings that point at the PC** | EDGEdeck's library, REDcode's game folder and REDbridge. EDGEmods' S0 found EDGEdeck on an empty library, offering a deploy that would take the player's mods out of the game. Proposed: at each start, the host copies a short list of keys from the desktop user's settings into the server's Machine settings. Each EDGE extension names its keys |
+| **Not twice** | In the browser, the onboarding and the Claude Code first-run install stay off: the desktop app did them. Claude Code itself in a browser-served EDGEkit is unverified |
+| **Restart to Update** | The installer replaces the app folder, server included, while the host may be running it. The host must stop first: the desktop app asks it to stop before the update and starts it again afterwards, and the installer also waits on a mutex the host holds (`AppMutex` takes a list; unverified with the silent install) |
+| **Size** | The server brings its own Node runtime and native modules (the desktop app's are built for Electron, not Node). Measured at the first build. Shipped inside the installer, it always matches the app, with nothing more to download and check |
+
+### Question 2: the tray icon
+
+**A second process, from the same `EDGEkit.exe`** (proposed). Started as `EDGEkit.exe --remote-host`, it branches at the top of the app's entry point before upstream's start-up, takes its own single-instance lock (its own folder under `%APPDATA%\EDGEkit`) and uses Electron's own `Tray` for the icon and its menu (Open link, Show the QR code, Connected devices with Disconnect, Stop remote control).
+
+| | A second process (proposed) | A patch to the desktop app's main process | A separate small program |
+|---|---|---|---|
+| Keeps running when the window closes | Yes | Only by changing upstream's lifecycle: on Windows the app quits when its last window closes | Yes |
+| A crash | Takes only one side down | Takes the editor and remote control down together | Takes only one side down |
+| To build and ship | One branch in the entry point; Electron already has `Tray` | Patches in the main process | A new program to build, ship and, later, sign (EK4) |
+
+The **Allow and Deny** question belongs to the host, as a small window of its own, so it works with the editor closed. While the editor is open, its Command Palette commands only talk to the host. Unverified: that a branch before upstream's start-up works with its ESM bootstrap, and that a second lock on another folder keeps the two apart.
+
+### Question 3: shared with EDGEmobile, or copied?
+
+**Shared** (proposed): one module for the tunnel keeper (`cloudflared` at a pinned version and SHA-256, start, ready check, stop), pairing (the one-time key, the pairing code, signed challenges, public keys only, slower tries) and the gatekeeper's core (the session check in front of HTTP and WebSockets). Each tool keeps what sits behind the gatekeeper, its session length, its texts and its loader's origin.
+
+| | Why |
+|---|---|
+| Why shared | Security code in two copies needs two fixes. EDGEkit learned this in 1.143.2: its installer had a copy of EDGEdeck's `nxm` link forwarder, so EDGEdeck's security fix needed an EDGEkit release of its own |
+| Where | EDGErepo, pinned by tag, as the Nexus tool is (`v1`); EDGEkit's build clones it at the tag |
+| Who | EDGEmobile's session moves its tested code out (about 740 lines in four files); EDGEkit uses it. EDGEmobile was asked the same in [EDGEmobile#3](https://github.com/Edgemodders/EDGEmobile/issues/3) and has not answered that question yet |
+| If not before EDGEmobile's first release | EDGEkit copies it, with a note of the commit copied, and moves to the shared module later |
+
+### EDGEmods' slices S3 to S5
+
+| Slice | EDGEkit's part |
+|---|---|
+| **S3, Open my EDGEkit** | A link EDGEkit registers. Proposed name: `edgekit://remote/open` (EDGEkit's link scheme is `edgekit`; its own workbench code takes the `remote` part). Any web page can open such a link, so EDGEkit asks at the PC before it starts anything, and sends nothing back to the page. **A link works only on a computer with EDGEkit installed.** From the PC's own browser, EDGEkit opens `http://127.0.0.1:<port>` with a one-time key. From another device the link does nothing, so there My PCs (S4) is the way in. To confirm with EDGEmods |
+| **S4, My PCs** | The host makes a key of its own, registers the PC once with the player's EDGEmods sign-in, and reports each new tunnel address signed with that key. EDGEmobile asked that an entry also work with no account, and that a phone read its PC's entry with its pairing key (EDGEmobile#3); EDGEkit needs the same design |
+| **S5, the password** | EDGEkit's. The rules EDGEmods proposes fit: off by default, a scrypt hash on the PC only, at least 12 characters, waits after wrong tries and shut after 20 in a day, a tray notice for each sign-in, 12-hour sessions. Recommended: the authenticator code (TOTP) required, as a paired device needs Allow at the PC and a password alone does not. The owner's call |
+
+Also from the issue, unchanged: a paired device controls the whole PC (a terminal, every file, deploys), so sessions run out after 12 hours, a notice shows when a device connects, and **Disconnect** and **Stop** are one click away. Cloudflare can read the traffic at its edge, and the first-time text says so. EDGEdeck in the browser and in the desktop window could deploy to the same game folder at once: EDGEdeck's session checks whether it refuses a second deploy.
+
+### Phases
+
+Each ends with a test, and the phases that let anything in from outside end with a security check before they ship.
+
+| Phase | Builds | The test proves |
+|---|---|---|
+| **R0 Server** | The server built in EDGEkit's checkout and in the release workflow, with every patch; the webview origin; its own folders; the settings copy; its size measured | On the PC, in a browser at `127.0.0.1` with the token: EDGEkit's name and theme, the EDGE extensions on the player's real library and game, no Copilot, no request to Microsoft's CDN |
+| **R1 Host and pairing** | The host and tray, the shared gatekeeper, tunnel and pairing, the commands, sessions and notices | From a laptop and a tablet: pairing with Allow, back by key after a tunnel restart, Disconnect, Stop |
+| **R2 Lifecycle** | Restart to Update with the host running; the host after the window closes; the firewall | An update finishes with remote control on, and remote control comes back after it |
+| **R3** | The `edgekit://remote/open` link (S3) | Open my EDGEkit on edgemods.ai, in the PC's own browser |
+| **R4** | My PCs (S4), with EDGEmods | A paired device finds the PC from outside the home with no scan |
+| **R5** | The password and authenticator code (S5) | A device never paired gets in with the password and code, and the limits hold |
+
+### Decisions for the owner
+
+| Decision | Proposed |
+|---|---|
+| The server inside the installer, or downloaded on first use | Inside, once its size is measured in R0 |
+| The tray | A second `EDGEkit.exe` process (question 2) |
+| Shared or copied | Shared, in EDGErepo, if EDGEmobile agrees (question 3) |
+| The webview origin | Try a second tunnel address first; the workbench's own origin if that fails |
+| TOTP with the password | Required |
+| The loader's origin | `remote.edgemodders.ai` or another; EDGEweb's to set up |
