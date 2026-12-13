@@ -6,6 +6,20 @@ How it is kept (the Edgemodders changelog convention, EDGEkit #4): a section per
 
 ## Unreleased
 
+## 1.143.3 (2026-12-13)
+
+<!-- nexus
+New: EDGEmap built in, the map maker: new city maps for the game, baked into a mod
+Changed: Every built-in extension brought up to its latest release
+Changed: The Welcome page describes REDcode and EDGEdeck anew and names EDGEmap
+-->
+
+A preview, for Windows x64.
+
+**New**
+
+- EDGEmap 0.2.0 is built in: the new map maker. Make a new city map for the game from models, markers, districts and gangs, and bake it into a mod, so the game's map screen shows it. It is in early development, and updates itself from Open VSX, like the other EDGE extensions. The Welcome page's step about the EDGE tools names it.
+
 **Changed**
 
 - The built-in extensions are brought up to their latest releases: REDcode for Cyberpunk 2077 0.10.18 (was 0.10.13), EDGEdeck 0.36.0 (was 0.34.2), EDGEmat 0.3.4 (was 0.3.3), EDGEwave 0.3.0 (was 0.2.0), EDGEhack 0.1.3 (was 0.1.2), EDGEfab 0.2.1 (was 0.1.0) and Redscript IDE 0.4.1 (was 0.4.0). Each one's changelog has the details.

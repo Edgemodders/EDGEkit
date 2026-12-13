@@ -102,6 +102,16 @@
       "version": "0.2.1"
     },
     {
+      "id": "edgemodders.edgemap",
+      "from": "sibling",
+      "repo": "../EDGEmap",
+      "build": "npm run package",
+      "vsix": "edgemap-*.vsix",
+      "status": "exists",
+      "builtIn": true,
+      "version": "0.2.0"
+    },
+    {
       "id": "jac3km4.redscript-ide-vscode",
       "from": "source",
       "repo": "https://github.com/jac3km4/redscript-ide-vscode",

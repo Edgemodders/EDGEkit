@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.8.0
+
+- Adds EDGEmap (`edgemodders.edgemap`), the map maker: a new city map for the game from models, markers, districts and gangs, baked into a mod. On the Marketplace and Open VSX. In early development.
+- EDGEdeck is described as a simple and powerful mod manager, as on EDGEkit's Welcome page.
+
 ## 0.7.1
 
 - EDGEhack (`edgemodders.edgehack`), the quickhack editor, joins the Marketplace pack too, now that the Marketplace has it. The Open VSX pack is unchanged.
