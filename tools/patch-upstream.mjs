@@ -593,6 +593,15 @@ const edits = [
     from: 'const FAIL_BUILD_FOR_NEW_DEPENDENCIES: boolean = true;',
     to: 'const FAIL_BUILD_FOR_NEW_DEPENDENCIES: boolean = false; // EDGEkit: its build is not Microsoft\'s',
   },
+  {
+    // Microsoft's CI builds the command-line tool (bin/<app>-tunnel, Rust, the cli folder) on its own and
+    // adds it before packaging; EDGEkit does not build it, on Windows either. The .deb step failed on it:
+    // "cannot read .../bin/edgekit-tunnel" (the fourth Linux run, 2026-12-15).
+    name: 'Linux packages: no tunnel command-line tool',
+    file: 'build/linux/dependencies-generator.ts',
+    from: "\t// Add the tunnel binary.\n\tfiles.push(path.join(buildDir, 'bin', product.tunnelApplicationName));\n",
+    to: "\t// EDGEkit: no tunnel binary (bin/<app>-tunnel), which its build does not make.\n",
+  },
 ];
 
 for (const { name, file, dir, match, all, from, to } of edits) {
