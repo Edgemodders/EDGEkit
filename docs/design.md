@@ -430,15 +430,15 @@ Not run yet (dashboard EK7). On the Linux laptop (Pop!_OS 22.04), with the `.deb
 
 | # | Do | Should see |
 |---|---|---|
-| 1.1 | Unzip the artifact. In a terminal in that folder: `sudo apt install ./edgekit_*_amd64.deb` | It installs and asks nothing about a repository |
-| 1.2 | `ls /etc/apt/sources.list.d` | Nothing new for EDGEkit or Microsoft |
-| 1.3 | Open EDGEkit from the applications menu | The EK icon in the menu and the dock; "Welcome to EDGEkit" in the dark HUD theme |
-| 1.4 | Look: does the Welcome text fit inside its box? | Yes |
-| 1.5 | Continue with GitHub, and follow the code it shows | Signed in |
-| 1.6 | Finish the onboarding, then say yes to Claude Code's publisher question | Claude Code installs, and its icon appears |
-| 1.7 | "Set up Claude Code for EDGE?": No, Thanks (EDGEchat's servers do not start on Linux yet, EDGEchat#9) | The question closes |
-| 1.8 | In a terminal: `xdg-open 'edgekit://anthropic.claude-code/open?prompt=hello'` | EDGEkit comes forward, may ask to open the link, then shows a Claude Code session with "hello" in its box |
-| 1.9 | Open a folder, change and save a file, close EDGEkit and open it again | The folder and the file are as left |
+| 7.1 | Unzip the artifact. In a terminal in that folder: `sudo apt install ./edgekit_*_amd64.deb` | It installs and asks nothing about a repository |
+| 7.2 | `ls /etc/apt/sources.list.d` | Nothing new for EDGEkit or Microsoft |
+| 7.3 | Open EDGEkit from the applications menu | The EK icon in the menu and the dock; "Welcome to EDGEkit" in the dark HUD theme |
+| 7.4 | Look: does the Welcome text fit inside its box? | Yes |
+| 7.5 | Continue with GitHub, and follow the code it shows | Signed in |
+| 7.6 | Finish the onboarding, then say yes to Claude Code's publisher question | Claude Code installs, and its icon appears |
+| 7.7 | "Set up Claude Code for EDGE?": No, Thanks (EDGEchat's servers do not start on Linux yet, EDGEchat#9) | The question closes |
+| 7.8 | In a terminal: `xdg-open 'edgekit://anthropic.claude-code/open?prompt=hello'` | EDGEkit comes forward, may ask to open the link, then shows a Claude Code session with "hello" in its box |
+| 7.9 | Open a folder, change and save a file, close EDGEkit and open it again | The folder and the file are as left |
 
 ### Decisions for the owner
 
