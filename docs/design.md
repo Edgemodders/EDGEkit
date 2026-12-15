@@ -390,7 +390,7 @@ What upstream's Linux files say that EDGEkit cannot ship:
 
 ### What the extensions need
 
-These are requests to the extensions' own repos (extensions stay in their own repos), filed as issues there with the owner's OK (2026-12-15). The survey behind them is REDbridge's, made by reading code on 2026-12-14; EDGEkit added the Open VSX targets.
+These are requests to the extensions' own repos (extensions stay in their own repos), filed as issues there with the owner's OK on 2026-12-15: [REDcode#54](https://github.com/Edgemodders/REDcode/issues/54), [EDGEdeck#21](https://github.com/Edgemodders/EDGEdeck/issues/21), [EDGEmat#27](https://github.com/Edgemodders/EDGEmat/issues/27), [EDGEfab#14](https://github.com/Edgemodders/EDGEfab/issues/14), [EDGEwave#18](https://github.com/Edgemodders/EDGEwave/issues/18) and [EDGEchat#9](https://github.com/Edgemodders/EDGEchat/issues/9). The `nxm` file names in EDGEdeck's issue are proposals, to agree before either side builds them. The survey behind them is REDbridge's, made by reading code on 2026-12-14; EDGEkit added the Open VSX targets.
 
 | Repo | Asks |
 |---|---|
