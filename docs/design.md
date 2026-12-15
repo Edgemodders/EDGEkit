@@ -348,7 +348,7 @@ Each ends with a test, and the phases that let anything in from outside end with
 
 ## Linux (proposed)
 
-**L1 built 2026-12-15, on the `linux` branch; not installed or started yet** (the owner: "yes ... design first", then "start L1 with those recommendations", 2026-12-15). REDbridge's session asked in [#11](https://github.com/Edgemodders/EDGEkit/issues/11) (2026-12-14, at the owner's ask) for a Linux build of the EDGEkit app. The owner wants to test it on the Linux laptop (Pop!_OS 22.04, Flatpak Steam, game 2.51 under Proton) before REDbridge's `linux-native` branch merges into its main. **Nothing is released:** this is a build for a test, kept on a `linux` branch, and Windows stays the only released platform until the owner says otherwise. What REDbridge has ready (a self-contained `REDbridge-<version>-linux-x64.zip`, what works natively and what does not) is in the issue and in [REDbridge's Linux notes](https://github.com/Edgemodders/REDbridge/blob/linux-native/docs/linux.md).
+**L1 and L2 built 2026-12-15, on the `linux` branch; installed and started on GitHub's Ubuntu 22.04 runner, not on a real desktop yet** (the owner: "yes ... design first", then "start L1 with those recommendations", then "start L2", 2026-12-15). REDbridge's session asked in [#11](https://github.com/Edgemodders/EDGEkit/issues/11) (2026-12-14, at the owner's ask) for a Linux build of the EDGEkit app. The owner wants to test it on the Linux laptop (Pop!_OS 22.04, Flatpak Steam, game 2.51 under Proton) before REDbridge's `linux-native` branch merges into its main. **Nothing is released:** this is a build for a test, kept on a `linux` branch, and Windows stays the only released platform until the owner says otherwise. What REDbridge has ready (a self-contained `REDbridge-<version>-linux-x64.zip`, what works natively and what does not) is in the issue and in [REDbridge's Linux notes](https://github.com/Edgemodders/REDbridge/blob/linux-native/docs/linux.md).
 
 Packaging (the owner's decision, 2026-12-14, in the issue): `.tar.gz`, `.deb` and `.rpm`, from upstream's Linux build tasks on an Ubuntu runner. AppImage optional. Flatpak only later, if people ask: its sandbox gets in the way of the Steam library, starting REDbridge, Node and `npx`, `protontricks`, and writing into the Proton prefix.
 
@@ -364,7 +364,7 @@ Read in the 1.143.1 checkout (`E:\Modding\EDGEkit-build\k5\vscode`) on 2026-12-1
 | `.tar.gz` | No task. Microsoft's pipeline tars `VSCode-linux-x64` itself; EDGEkit's script does the same |
 | Desktop files | `resources/linux/code.desktop` (the app) and `code-url-handler.desktop`, whose `MimeType=x-scheme-handler/@@URLPROTOCOL@@` becomes `x-scheme-handler/edgekit` from `product.json`'s `urlProtocol`. So `edgekit://` links (Claude Code's plugin link, EDGEdeck's) work with no change |
 | Icon | `resources/linux/code.png`, installed as `/usr/share/pixmaps/<linuxIconName>.png` (`edgekit.png`); the `.rpm` also takes `resources/linux/rpm/code.xpm` |
-| Updates | `updateService.linux.ts` asks `{updateUrl}/latest-linux-x64.json` with EDGEkit's patch, and on Linux only says an update exists and opens the download page: it never installs one |
+| Updates | `updateService.linux.ts` asks `{updateUrl}/latest-linux-x64.json` with EDGEkit's patch, and on Linux only says an update exists and opens the download page: it never installs one. The file is `{}` (nothing new) until there is a Linux release; without it, the check failed with a 404 (the L2 run) |
 
 Found by building it on GitHub's `ubuntu-22.04` runner (2026-12-15, five runs):
 
@@ -381,7 +381,10 @@ What upstream's Linux files say that EDGEkit cannot ship:
 |---|---|---|
 | `debian/control.template`, `rpm/code.spec.template` | Maintainer and vendor Microsoft Corporation, homepage code.visualstudio.com, "Visual Studio Code is a new choice of tool...", `Provides: visual-studio-@@NAME@@` | Edgemodders, edgemodders.ai, EDGEkit's own description, no `Provides` |
 | `debian/postinst.template` | Adds **Microsoft's apt repository** (`packages.microsoft.com`, `vscode.list`) unless the user says no | Removed: EDGEkit updates through its own releases, and a Microsoft repository would offer Microsoft's VS Code |
-| `copilot-link.sh`, in the `.deb` scripts and the `.rpm` spec | Links `/usr/bin/copilot` to the Copilot shim | Removed: EDGEkit has no Copilot. Whether VSCodium's Copilot patch already removes it is unverified |
+| `debian/postrm.template` | On uninstall, deletes `vscode.sources` and Microsoft's signing key, whoever put them there: removing EDGEkit would have stopped an installed VS Code's updates | Removed (found in L2) |
+| `debian/templates.template` | The install's two questions (Microsoft's repository, the Copilot command) | Not in the package: its scripts ask nothing |
+| `copilot-link.sh`, in the `.deb` scripts and the `.rpm` spec | Links `/usr/bin/copilot` to the Copilot shim | Removed: EDGEkit has no Copilot. VSCodium's Copilot patch leaves it in |
+| `product.json`'s `linuxDesktopName` | `com.visualstudio.CodeOSS`: the name of the desktop files and the window's id, the same for every Code - OSS build | `ai.edgemodders.edgekit` |
 | `code.desktop`, `code-url-handler.desktop`, `code.appdata.xml` | "Code Editing. Redefined.", `Keywords=vscode`, "Visual Studio Code. Code editing. Redefined." | EDGEkit's own line ("The Edgemodders editor for Cyberpunk 2077 mods", the Welcome page's subtitle) and keywords |
 
 `patch-upstream.mjs` already edits files by exact text and fails loudly when upstream moves. These edits join it, as a "Linux packaging" group. Its Windows edits (`code.iss`, `electron.ts`, the Windows update service) are in the same checkout on Linux and apply unchanged: they are source files, built only for Windows.
@@ -417,9 +420,25 @@ Numbered L0 to L4, so they do not clash with K0 to K5 or R0 to R5.
 |---|---|---|
 | **L0 Design** | This section; the extensions' issues | The owner agrees the plan |
 | **L1 Build** | The `linux` branch: `build-linux.mjs`, the platform in `checkout.mjs`, `run.mjs`, `check-build.mjs` and `bundle.mjs`, the `ubuntu` job | A build-only run on the `linux` branch uploads the three packages; the Windows job still passes. **Done 2026-12-15**: [run 49613745971](https://github.com/Edgemodders/EDGEkit/actions/runs/49613745971) at 0bf5a2a, both jobs passed (Linux in 14.5 minutes), the artifact `EDGEkit-linux-x64` kept for 30 days. REDcode, EDGEdeck, EDGEmat and EDGEfab are left out (no Linux build yet), so EDGEwave and EDGEhack, which need REDcode, do not start in it |
-| **L2 Brand** | `product/linux` icons; the Linux packaging edits in `patch-upstream.mjs` (text, no Microsoft repository, no Copilot link) | The packages say EDGEkit and Edgemodders, and the `.deb` adds no apt source (`dpkg-deb -I` and its scripts read) |
-| **L3 The owner's test** | The `.deb` from L2 on the Linux laptop, with REDcode's and EDGEdeck's Linux VSIX (released, or from their branches with `--vsix`) and `bridgePath` set to an unzipped `REDbridge-zip-linux` artifact | It installs and starts, opens a folder, signs in to GitHub, installs Claude Code, follows an `edgekit://` link, and REDcode and EDGEdeck reach REDbridge and the game. Then REDbridge's `linux-native` merges |
+| **L2 Brand** | `product/linux` icons; the Linux packaging edits in `patch-upstream.mjs` (text, no Microsoft repository, no Copilot link) | The packages say EDGEkit and Edgemodders, and the `.deb` adds no apt source (`dpkg-deb -I` and its scripts read). **Done 2026-12-15**: [run 49664811444](https://github.com/Edgemodders/EDGEkit/actions/runs/49664811444) at 66390a8, both jobs passed. Two checks now run on every Linux build: `tools/check-linux-packages.mjs` reads the finished `.deb` and `.rpm`, and `tools/smoke-linux.mjs` installs the `.deb` on the runner, starts EDGEkit on a virtual screen, takes a picture (artifact `linux-smoke`) and uninstalls it. Seen there: no apt source or key added or removed, the onboarding in the HUD theme, the extension host started |
+| **L3 The owner's test** | Part 1, EDGEkit alone: ready since L2 (steps below). Part 2, with REDbridge and the game: the `.deb` on the Linux laptop, with REDcode's and EDGEdeck's Linux VSIX (released, or from their branches with `--vsix`) and `bridgePath` set to an unzipped `REDbridge-zip-linux` artifact | It installs and starts, opens a folder, signs in to GitHub, installs Claude Code, follows an `edgekit://` link, and REDcode and EDGEdeck reach REDbridge and the game. Then REDbridge's `linux-native` merges |
 | **L4 Release** | Only if the owner decides: the `linux` branch into `main`, `release.mjs` and the manifest for `linux-x64`, the Linux files on GitHub and Nexus, the wiki | Not planned yet |
+
+### The owner's test, part 1: EDGEkit alone
+
+Not run yet (dashboard EK7). On the Linux laptop (Pop!_OS 22.04), with the `.deb` from run 49664811444 (artifact `EDGEkit-linux-x64`, kept until 2027-01-14). REDcode, EDGEdeck, EDGEmat and EDGEfab are not in this build, so EDGEwave and EDGEhack, which need REDcode, do not start.
+
+| # | Do | Should see |
+|---|---|---|
+| 1.1 | Unzip the artifact. In a terminal in that folder: `sudo apt install ./edgekit_*_amd64.deb` | It installs and asks nothing about a repository |
+| 1.2 | `ls /etc/apt/sources.list.d` | Nothing new for EDGEkit or Microsoft |
+| 1.3 | Open EDGEkit from the applications menu | The EK icon in the menu and the dock; "Welcome to EDGEkit" in the dark HUD theme |
+| 1.4 | Look: does the Welcome text fit inside its box? | Yes |
+| 1.5 | Continue with GitHub, and follow the code it shows | Signed in |
+| 1.6 | Finish the onboarding, then say yes to Claude Code's publisher question | Claude Code installs, and its icon appears |
+| 1.7 | "Set up Claude Code for EDGE?": No, Thanks (EDGEchat's servers do not start on Linux yet, EDGEchat#9) | The question closes |
+| 1.8 | In a terminal: `xdg-open 'edgekit://anthropic.claude-code/open?prompt=hello'` | EDGEkit comes forward, may ask to open the link, then shows a Claude Code session with "hello" in its box |
+| 1.9 | Open a folder, change and save a file, close EDGEkit and open it again | The folder and the file are as left |
 
 ### Decisions for the owner
 
