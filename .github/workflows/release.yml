@@ -215,11 +215,12 @@ jobs:
           df -h /
 
       # Upstream's build needs a C++ compiler and these headers for its native modules; fakeroot and
-      # dpkg-dev make the .deb (dpkg-shlibdeps finds its dependencies), rpm makes the .rpm.
+      # dpkg-dev make the .deb (dpkg-shlibdeps finds its dependencies), rpm makes the .rpm; unzip unpacks
+      # the extensions (bundle.mjs).
       - name: Build tools
         run: |
           sudo apt-get update
-          sudo apt-get install -y build-essential g++ libx11-dev libxkbfile-dev libsecret-1-dev libkrb5-dev python-is-python3 fakeroot dpkg-dev rpm
+          sudo apt-get install -y build-essential g++ libx11-dev libxkbfile-dev libsecret-1-dev libkrb5-dev python-is-python3 fakeroot dpkg-dev rpm unzip
 
       - name: Fetch Code - OSS
         run: node tools/build-linux.mjs --fetch-only

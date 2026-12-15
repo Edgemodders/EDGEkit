@@ -116,8 +116,13 @@ function fromSource(e) {
   return join(dir, vsix);
 }
 
-// Windows' own tar (bsdtar) reads zips; a GNU tar earlier on PATH (Git Bash) does not, and takes "E:" for a host.
-const TAR = process.platform === 'win32' ? join(process.env.SystemRoot ?? 'C:\\Windows', 'System32', 'tar.exe') : 'tar';
+// A VSIX is a zip. Windows' own tar (bsdtar) reads zips; a GNU tar earlier on PATH (Git Bash) does not, and
+// takes "E:" for a host. Linux's tar is GNU tar too ("This does not look like a tar archive", the first
+// Linux run, 2026-12-15), so there unzip unpacks it.
+const TAR = join(process.env.SystemRoot ?? 'C:\\Windows', 'System32', 'tar.exe');
+const unpack = (vsix, dir) => (process.platform === 'win32'
+  ? execFileSync(TAR, ['-xf', vsix, '-C', dir])
+  : execFileSync('unzip', ['-q', vsix, '-d', dir]));
 
 // Built-in extensions ("builtIn": true) go into the app through upstream's own list, product.json's
 // builtInExtensions: each VSIX is copied into the checkout's .build/edgekit with its checksum and, for
@@ -213,7 +218,7 @@ for (const e of extensions) {
   rmSync(dest, { recursive: true, force: true });
   rmSync(tmp, { recursive: true, force: true });
   mkdirSync(tmp, { recursive: true });
-  execSync(`"${TAR}" -xf "${vsix}" -C "${tmp}"`);
+  unpack(vsix, tmp);
   renameSync(join(tmp, 'extension'), dest);
   rmSync(tmp, { recursive: true, force: true });
   const { version } = JSON.parse(readFileSync(join(dest, 'package.json'), 'utf8'));
