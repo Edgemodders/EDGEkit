@@ -60,6 +60,9 @@ const commit = execFileSync('git', ['-C', root, 'rev-parse', 'HEAD'], { encoding
 // (native-keymap, the second Linux run, 2026-12-15). The script downloads them into the checkout's .build,
 // and writes ~/.gyp/include.gypi (the C++ standard for node-gyp), so this script runs where that is fine:
 // the workflow's runner. Its environment is read back and used for npm ci and the build.
+// It needs upstream's build tools first (its libc++ fetcher imports them), as its CI installs them:
+// npm ci in the checkout's build folder (the third Linux run, 2026-12-15, linked with no libc++).
+run('npm', ['ci'], { cwd: join(checkout, 'build') });
 const setupEnv = execFileSync('bash', ['-c', 'source build/azure-pipelines/linux/setup-env.sh >&2 && env -0'], {
   cwd: checkout,
   env: { ...process.env, VSCODE_ARCH: 'x64', npm_config_arch: 'x64' },
@@ -73,6 +76,9 @@ const toolchain = Object.fromEntries(setupEnv.toString('utf8').split('\0').filte
 for (const name of ['CC', 'CXX']) {
   if (!toolchain[name]) throw new Error(`Upstream's setup-env.sh set no ${name}; it has changed. Check build/azure-pipelines/linux/setup-env.sh.`);
 }
+// Its libc++ fetcher failing does not stop the script; the link would fail much later, so check here.
+const libcxx = join(checkout, '.build', 'libcxx-objects');
+if (!existsSync(libcxx) || !readdirSync(libcxx).length) throw new Error(`Upstream's setup-env.sh did not fetch Electron's libc++ into ${libcxx}; see its output above.`);
 console.log(`Upstream's Linux toolchain: ${toolchain.CXX.split(' ')[0]}`);
 const env = { ...toolchain, BUILD_SOURCEVERSION: commit, npm_config_arch: 'x64', VSCODE_ARCH: 'x64', PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD: '1' };
 const npm = (...rest) => run('npm', rest, { cwd: checkout, env });
