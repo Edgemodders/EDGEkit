@@ -582,6 +582,17 @@ const edits = [
     to: '.onboarding-a-overlay {\n\tposition: fixed;\n\tinset: 0;\n' +
       '\tz-index: 2540; /* EDGEkit: under notification toasts (2545), quick input (2550) and dialogs (2575) */\n',
   },
+  {
+    // Linux packaging (design, "Linux (proposed)"). Upstream builds its Linux natives against a pinned
+    // sysroot (glibc 2.28) and fails the .deb and .rpm when the shared libraries they need differ from its
+    // reference list (build/linux/{debian,rpm}/dep-lists.ts). EDGEkit's build compiles on Ubuntu 22.04's own
+    // toolchain, so the list differs; the packages still declare what this build needs (the generator
+    // returns the list it found), and the difference is printed.
+    name: 'Linux packages: their dependencies from this build',
+    file: 'build/linux/dependencies-generator.ts',
+    from: 'const FAIL_BUILD_FOR_NEW_DEPENDENCIES: boolean = true;',
+    to: 'const FAIL_BUILD_FOR_NEW_DEPENDENCIES: boolean = false; // EDGEkit: built without upstream\'s sysroot',
+  },
 ];
 
 for (const { name, file, dir, match, all, from, to } of edits) {

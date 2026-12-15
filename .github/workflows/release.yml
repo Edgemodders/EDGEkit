@@ -32,6 +32,13 @@
 #                                               dev PC with the release's installer: it skips what is
 #                                               already done (nexus/README.md)
 #
+#   Run workflow on the linux branch            also builds EDGEkit for Linux (job linux: the .deb, the
+#                                               .rpm and the .tar.gz, kept as the run's artifact
+#                                               EDGEkit-linux-x64) for the owner's test; build only
+#                                               (design, "Linux (proposed)"). Make a release ticked on any
+#                                               branch but main stops at its first step, so the linux
+#                                               branch never releases
+#
 # Release gate: make a release only after the run's installer has been installed and tested
 # (docs/dev-setup.md, "Releasing"). Releases are rare: only when the editor changes (design, "When
 # EDGEkit releases").
@@ -67,6 +74,12 @@ jobs:
       run:
         shell: pwsh
     steps:
+      - name: Releases come from main
+        if: inputs.release && github.ref != 'refs/heads/main'
+        run: |
+          Write-Output "::error::Make a release is ticked on $env:GITHUB_REF_NAME. EDGEkit releases only from main; run this branch unticked."
+          exit 1
+
       - uses: actions/checkout@v4
         with:
           fetch-depth: 0 # the manifest commit rebases onto main if it moved during the build; the Nexus check compares with the previous release's description
@@ -184,3 +197,53 @@ jobs:
           node tools/nexus-zip.mjs
           if ($LASTEXITCODE) { exit 1 }
           node "$env:RUNNER_TEMP/EDGErepo/tools/nexus/nexus.mjs" release --version $version --zip "build/release/EDGEkit-$version.zip" --notes "$env:RUNNER_TEMP/nexus-notes.txt"
+
+  # EDGEkit for Linux, for the owner's test (design, "Linux (proposed)", L1): build only, never a release.
+  # Ubuntu 22.04, as REDbridge's Linux job and the owner's Pop!_OS 22.04.
+  linux:
+    if: ${{ !inputs.release }}
+    runs-on: ubuntu-22.04
+    timeout-minutes: 240
+    steps:
+      - uses: actions/checkout@v4
+
+      # The hosted image has about 20 GB free; Code - OSS's build used 8.9 GB on Windows. These are
+      # toolchains the build does not use.
+      - name: Make room
+        run: |
+          sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /opt/hostedtoolcache/CodeQL
+          df -h /
+
+      # Upstream's build needs a C++ compiler and these headers for its native modules; fakeroot and
+      # dpkg-dev make the .deb (dpkg-shlibdeps finds its dependencies), rpm makes the .rpm.
+      - name: Build tools
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y build-essential g++ libx11-dev libxkbfile-dev libsecret-1-dev libkrb5-dev python-is-python3 fakeroot dpkg-dev rpm
+
+      - name: Fetch Code - OSS
+        run: node tools/build-linux.mjs --fetch-only
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: build/vscode/.nvmrc
+
+      - name: Build EDGEkit for Linux
+        env:
+          # Upstream's install downloads from GitHub (Electron, ripgrep); the token lifts the rate limit.
+          GITHUB_TOKEN: ${{ github.token }}
+        run: node tools/build-linux.mjs --skip-fetch
+
+      - name: Check the build
+        run: node tools/check-build.mjs
+
+      - name: Disk used
+        if: always()
+        run: df -h /
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: EDGEkit-linux-x64
+          path: build/linux-packages/
+          if-no-files-found: error
+          retention-days: 30

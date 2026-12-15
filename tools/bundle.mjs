@@ -6,6 +6,14 @@
 //                                           testing unreleased extension work (also "localExtensions": true
 //                                           in local.json)
 //   node tools/bundle.mjs --local --no-build  unpack the VSIX files the sibling repos already have
+//   node tools/bundle.mjs --vsix <id>=<file>  take that VSIX for that extension instead (repeatable), for
+//                                           a build from a branch's CI artifact, such as a Linux build
+//                                           not yet released (design, "Linux (proposed)")
+//
+// It takes each extension's build for the platform being built (tools/checkout.mjs: win32-x64 or
+// linux-x64), else the universal one. On Linux, an extension released with no Linux build (only
+// win32-x64 on Open VSX) is left out and listed in .build/edgekit/missing.json, which check-build.mjs
+// reports; on Windows a missing build fails, as before.
 //
 // Open VSX is where the built-in extensions update from afterwards, so a release ships exactly those
 // files (design, "Bundled extensions"). Third-party extensions that are not there ("from": "source") are
@@ -15,18 +23,30 @@ import { execFileSync, execSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { copyFileSync, existsSync, mkdirSync, readdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs';
 import { basename, dirname, join, resolve } from 'node:path';
-import { checkout, root } from './checkout.mjs';
+import { checkout, platform, root, target as TARGET } from './checkout.mjs';
 
 const localFile = join(root, 'local.json');
 const localMode = process.argv.includes('--local') || (existsSync(localFile) && JSON.parse(readFileSync(localFile, 'utf8')).localExtensions === true);
 const build = !process.argv.includes('--no-build');
+// --vsix <id>=<file>, repeatable: that file for that extension.
+const vsixOverrides = new Map();
+process.argv.forEach((arg, i) => {
+  if (arg !== '--vsix') return;
+  const [id, ...file] = (process.argv[i + 1] ?? '').split('=');
+  if (!id || !file.length) throw new Error('--vsix takes <id>=<file>, for example --vsix edgemodders.edgedeck=edgedeck-linux-x64.vsix');
+  const path = resolve(file.join('='));
+  if (!existsSync(path)) throw new Error(`--vsix ${id}: no file at ${path}`);
+  vsixOverrides.set(id, path);
+});
 const out = join(root, 'build', 'extensions');
 const downloads = join(root, 'build', 'downloads');
 const sources = join(root, 'build', 'src');
 const { extensions } = JSON.parse(readFileSync(join(root, 'extensions.json'), 'utf8'));
 const gallery = JSON.parse(readFileSync(join(root, 'product', 'product.json'), 'utf8')).extensionsGallery.serviceUrl;
 const OPEN_VSX = 'https://open-vsx.org/api';
-const TARGET = 'win32-x64';
+
+// An extension released with no build for this platform (on Linux: only win32-x64 on Open VSX).
+class NoBuildForPlatform extends Error {}
 
 // The newest file matching a pattern such as dist/redcode-cyberpunk-*.vsix, by version.
 function newest(repo, pattern) {
@@ -48,8 +68,8 @@ function newest(repo, pattern) {
 
 const sha256 = (file) => createHash('sha256').update(readFileSync(file)).digest('hex');
 
-// The pinned version from Open VSX: the Windows x64 build where the extension has one, else the
-// universal one. Checked against Open VSX's SHA-256, and kept in build/downloads.
+// The pinned version from Open VSX: the build for this platform (win32-x64 or linux-x64) where the
+// extension has one, else the universal one. Checked against Open VSX's SHA-256, and kept in build/downloads.
 async function fromOpenVsx(id, version) {
   const [namespace, name] = id.split('.');
   for (const target of [TARGET, 'universal']) {
@@ -67,6 +87,14 @@ async function fromOpenVsx(id, version) {
       if (sha256(file) !== expected) throw new Error(`Open VSX: ${id} ${version} does not match its SHA-256.`);
     }
     return file;
+  }
+  // The version is released, but for other platforms only: on Linux that leaves it out, not a wrong pin.
+  if (platform !== 'win32') {
+    const res = await fetch(`${OPEN_VSX}/${namespace}/${name}/${version}`);
+    if (res.ok) {
+      const { downloads: builds } = await res.json();
+      throw new NoBuildForPlatform(`${id} ${version} is on Open VSX for ${Object.keys(builds ?? {}).join(', ') || 'other platforms'} only, not ${TARGET} or universal`);
+    }
   }
   throw new Error(`${id} ${version} is not on Open VSX (for ${TARGET} or universal). Check its "version" in extensions.json.`);
 }
@@ -138,13 +166,20 @@ for (const name of readdirSync(out)) {
   }
 }
 if (existsSync(builtInDir)) for (const f of readdirSync(builtInDir).filter((f) => f.endsWith('.vsix'))) rmSync(join(builtInDir, f));
-console.log(localMode ? 'EDGE extensions from the sibling repos (local mode).' : 'EDGE extensions from Open VSX, at the versions pinned in extensions.json.');
+console.log(localMode ? 'EDGE extensions from the sibling repos (local mode).' : `EDGE extensions from Open VSX, at the versions pinned in extensions.json, for ${TARGET}.`);
+for (const id of vsixOverrides.keys()) {
+  if (!extensions.some((e) => e.id === id)) throw new Error(`--vsix ${id}: not in extensions.json.`);
+}
 
 let failed = 0;
+const missing = [];
 for (const e of extensions) {
   let vsix;
   try {
-    if (e.from === 'source') {
+    if (vsixOverrides.has(e.id)) {
+      vsix = vsixOverrides.get(e.id);
+      console.log(`file  ${e.id}: ${vsix} (--vsix)`);
+    } else if (e.from === 'source') {
       if (!e.commit) { console.log(`skip  ${e.id}: ${e.status}`); continue; }
       console.log(`build ${e.id}: ${e.repo} at ${e.commit.slice(0, 7)}`);
       vsix = fromSource(e);
@@ -163,6 +198,12 @@ for (const e of extensions) {
       vsix = await fromOpenVsx(e.id, e.version);
     }
   } catch (error) {
+    if (error instanceof NoBuildForPlatform) {
+      console.log(`left out ${e.id}: ${error.message}`);
+      rmSync(join(out, e.id), { recursive: true, force: true });
+      missing.push({ id: e.id, version: e.version, why: error.message });
+      continue;
+    }
     console.log(`FAIL  ${e.id}: ${error.message}`);
     failed += 1;
     continue;
@@ -201,9 +242,16 @@ for (const e of extensions) {
 if (existsSync(checkout)) {
   mkdirSync(builtInDir, { recursive: true });
   writeFileSync(join(builtInDir, 'builtInExtensions.json'), `${JSON.stringify(builtIns, null, 2)}\n`);
+  // What this build leaves out, and what it took from a file instead of Open VSX: check-build.mjs reads it.
+  writeFileSync(join(builtInDir, 'missing.json'), `${JSON.stringify({
+    target: TARGET,
+    missing,
+    fromFile: [...vsixOverrides].map(([id, file]) => ({ id, file: basename(file) })),
+  }, null, 2)}\n`);
   // The built-in extensions' licenses, in the app beside upstream's ThirdPartyNotices.txt (patch-upstream.mjs
   // adds it to the packaging). Not in licenses/: the installer takes that folder for Microsoft's license translations.
   writeFileSync(join(checkout, 'ThirdPartyNotices-EDGEkit.txt'),
     `The extensions built into EDGEkit, with their licenses and notices. Each also carries them in its own folder.\n\n${notices.join('\n')}`);
 }
+if (missing.length) console.log(`Left out for ${TARGET} (no build there yet): ${missing.map((m) => m.id).join(', ')}`);
 process.exit(failed ? 1 : 0);
