@@ -91,6 +91,9 @@ const reused = [
   [logo, join(extensionsDir, 'github-authentication', 'media', 'code-icon.svg')],
   [favicon, join(extensionsDir, 'github-authentication', 'media', 'favicon.ico')],
   [favicon, join(extensionsDir, 'microsoft-authentication', 'media', 'favicon.ico')],
+  // Linux: the app's window, menu and package icon, and the .rpm's own (an XPM).
+  [join(root, 'product', 'linux', 'edgekit.png'), join(dirname(target), 'resources', 'linux', 'code.png')],
+  [join(root, 'product', 'linux', 'edgekit.xpm'), join(dirname(target), 'resources', 'linux', 'rpm', 'code.xpm')],
 ];
 let copied = 0;
 for (const [from, to] of images) {

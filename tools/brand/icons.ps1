@@ -1,9 +1,11 @@
-# Renders EDGEkit's Windows icons and installer images from tools/brand/icons.html with
+# Renders EDGEkit's icons and installer images from tools/brand/icons.html with
 # headless Chrome, and packs them with ImageMagick (magick on the PATH, or its default folder).
 #
-#   .\tools\brand\icons.ps1
+#   .\tools\brand\icons.ps1              all of them
+#   .\tools\brand\icons.ps1 -LinuxOnly   only product/linux
 #
-# Output (committed, copied over upstream's resources/win32 by tools/brand.mjs):
+# Output (committed, copied over upstream's resources by tools/brand.mjs):
+#   product/linux/edgekit.png, edgekit.xpm   the Linux app icon, and the .rpm's own
 #   product/win32/code.ico, sessions.ico     the app icon, 16 to 256 px
 #   product/win32/<type>.ico                 the 27 file-type icons upstream associates
 #   product/win32/inno-big-*.bmp             the installer's side image, at 7 scales
@@ -14,9 +16,10 @@
 #   product/editor/letterpress-*.svg         the empty-editor watermark, per theme kind
 # Each icon is drawn large (256 px) and simple (32 px); the sizes from 48 up come from the large
 # one and those from 32 down from the simple one, so the small sizes stay readable.
+param([switch] $LinuxOnly)
 
 $ErrorActionPreference = 'Stop'
-$repo = Split-Path -Parent (Split-Path -Parent $PSScriptRoot)
+$repo =Split-Path -Parent (Split-Path -Parent $PSScriptRoot)
 $win32 = Join-Path $repo 'product\win32'
 $workbench = Join-Path $repo 'product\workbench'
 $work = Join-Path $repo 'build\icons'
@@ -62,6 +65,15 @@ function Ico($large, $simple, $ico, [int[]] $sizes) {
     Magick @parts (Join-Path $win32 $ico)
     Write-Output "Wrote product\win32\$ico"
 }
+
+# Linux: the app icon at 512 px (the window, the menu, the packages), and the .rpm's own as a small XPM.
+$linux = Join-Path $repo 'product\linux'
+New-Item -ItemType Directory -Force $linux | Out-Null
+$appLinux = Render 'app=256' 'app-512.png' 256 256 2
+Magick $appLinux -strip (Join-Path $linux 'edgekit.png')
+Magick $appLinux -resize 64x64 -colors 64 (Join-Path $linux 'edgekit.xpm')
+Write-Output 'Wrote product\linux\edgekit.png, edgekit.xpm'
+if ($LinuxOnly) { return }
 
 # The app icon (also the agents window's sessions.ico).
 $appSizes = 16, 20, 24, 32, 40, 48, 64, 96, 128, 256

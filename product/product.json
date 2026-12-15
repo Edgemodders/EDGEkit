@@ -19,6 +19,7 @@
   "win32arm64UserAppId": "{{84FAC9CD-1CD5-472A-B0D9-CDA5C130DBA5}",
   "darwinBundleIdentifier": "ai.edgemodders.edgekit",
   "linuxIconName": "edgekit",
+  "linuxDesktopName": "ai.edgemodders.edgekit",
   "urlProtocol": "edgekit",
   "serverApplicationName": "edgekit-server",
   "serverDataFolderName": ".edgekit-server",

@@ -238,6 +238,24 @@ jobs:
       - name: Check the build
         run: node tools/check-build.mjs
 
+      # EDGEkit's names and icon, and no apt repository, key or command of anyone else's.
+      - name: Check the packages
+        run: node tools/check-linux-packages.mjs
+
+      # Installs the .deb here, starts EDGEkit on a virtual screen, and uninstalls it.
+      - name: Install and start it
+        run: |
+          sudo apt-get install -y xvfb imagemagick xdg-utils desktop-file-utils
+          node tools/smoke-linux.mjs
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: linux-smoke
+          path: build/linux-smoke/
+          if-no-files-found: ignore
+          retention-days: 30
+
       - name: Disk used
         if: always()
         run: df -h /

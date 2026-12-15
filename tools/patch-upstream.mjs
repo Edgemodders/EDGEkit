@@ -14,6 +14,9 @@ import { checkout } from './checkout.mjs';
 
 const APPX = '/* EDGEkit: no appx */ false && ';
 const STABLE = "(quality === 'stable' || quality === 'insider')";
+// What the Linux packages and menus say EDGEkit is (the Welcome page's subtitle, then one sentence).
+const LINUX_SUMMARY = 'The Edgemodders editor for Cyberpunk 2077 mods';
+const LINUX_DESCRIPTION = 'EDGEkit is a build of Code - OSS, the open-source code editor, with the EDGE modding tools for Cyberpunk 2077 built in.';
 
 const edits = [
   {
@@ -601,6 +604,113 @@ const edits = [
     file: 'build/linux/dependencies-generator.ts',
     from: "\t// Add the tunnel binary.\n\tfiles.push(path.join(buildDir, 'bin', product.tunnelApplicationName));\n",
     to: "\t// EDGEkit: no tunnel binary (bin/<app>-tunnel), which its build does not make.\n",
+  },
+  // L2: the Linux packages say EDGEkit and Edgemodders, and touch nothing that belongs to VS Code.
+  // Upstream's install script adds Microsoft's apt repository and key, and its uninstall script deletes
+  // them, an installed VS Code's too. check-build.mjs reads the finished packages for what must not be there.
+  {
+    name: 'Linux desktop files: comment',
+    dir: 'resources/linux',
+    match: /^code(-url-handler)?\.desktop$/,
+    from: 'Comment=Code Editing. Redefined.\n',
+    to: `Comment=${LINUX_SUMMARY}\n`,
+  },
+  {
+    name: 'Linux desktop files: keywords',
+    dir: 'resources/linux',
+    match: /^code(-url-handler)?\.desktop$/,
+    from: 'Keywords=vscode;\n',
+    to: 'Keywords=edgekit;edgemodders;cyberpunk;modding;\n',
+  },
+  {
+    name: 'Linux appdata: EDGEkit',
+    file: 'resources/linux/code.appdata.xml',
+    from: /\t<url type="homepage">[\s\S]*<\/screenshots>\n/,
+    to: `\t<url type="homepage">https://edgemodders.ai</url>\n\t<summary>${LINUX_SUMMARY}</summary>\n` +
+      `\t<description>\n\t\t<p>${LINUX_DESCRIPTION}</p>\n\t</description>\n`,
+  },
+  {
+    name: '.deb control: Edgemodders',
+    file: 'resources/linux/debian/control.template',
+    from: /Maintainer: Microsoft Corporation[^\n]*\nHomepage: [^\n]*\n/,
+    to: 'Maintainer: Edgemodders (https://github.com/Edgemodders/EDGEkit/issues)\nHomepage: https://edgemodders.ai\n',
+  },
+  {
+    name: '.deb control: not a Visual Studio package',
+    file: 'resources/linux/debian/control.template',
+    from: /Provides: visual-studio-@@NAME@@\nConflicts: [^\n]*\nReplaces: [^\n]*\nDescription: [\s\S]*$/,
+    to: `Description: ${LINUX_SUMMARY}\n ${LINUX_DESCRIPTION}\n`,
+  },
+  {
+    name: '.deb install script: no Copilot helper',
+    file: 'resources/linux/debian/postinst.template',
+    from: '@@COPILOT_LINK_HELPER@@\n\n# Symlink bin command to /usr/bin\n',
+    to: '# Symlink bin command to /usr/bin\n',
+  },
+  {
+    name: '.deb install script: no Copilot command',
+    file: 'resources/linux/debian/postinst.template',
+    from: /if \[ "\$1" = "configure" \]; then\n[\s\S]*?vscode_copilot_link install "@@NAME@@" \|\| :\nfi\n\n/,
+    to: "# EDGEkit: no other command than its own.\n\n",
+  },
+  {
+    name: '.deb install script: no apt repository',
+    file: 'resources/linux/debian/postinst.template',
+    from: /if \[ "@@NAME@@" != "code-oss" \]; then\n[\s\S]*$/,
+    to: '# EDGEkit: adds no apt repository or signing key.\n',
+  },
+  {
+    name: '.deb uninstall script: no Copilot helper',
+    file: 'resources/linux/debian/postrm.template',
+    from: '@@COPILOT_LINK_HELPER@@\n\nrm -f /usr/bin/@@NAME@@\n',
+    to: 'rm -f /usr/bin/@@NAME@@\n',
+  },
+  {
+    name: '.deb uninstall script: no Copilot command',
+    file: 'resources/linux/debian/postrm.template',
+    from: /case "\$1" in\n\tremove\|purge\)\n[\s\S]*?\nesac\n\n/,
+    to: "# EDGEkit: no other command than its own.\n\n",
+  },
+  {
+    name: '.deb uninstall script: leaves apt repositories alone',
+    file: 'resources/linux/debian/postrm.template',
+    from: /RET=true\n[\s\S]*$/,
+    to: '# EDGEkit: added no apt repository or signing key, so it removes none.\n',
+  },
+  {
+    // The questions about Microsoft's repository and the Copilot command, which nothing asks now.
+    name: '.deb: no install questions',
+    file: 'build/gulpfile.vscode.linux.ts',
+    from: "\t\tconst templates = gulp.src('resources/linux/debian/templates.template', { base: '.' })\n" +
+      "\t\t\t.pipe(replace('@@NAME@@', product.applicationName))\n\t\t\t.pipe(rename('DEBIAN/templates'));\n\n" +
+      '\t\tconst all = es.merge(control, templates, postinst,',
+    to: '\t\t// EDGEkit: no DEBIAN/templates, as its scripts ask nothing.\n\t\tconst all = es.merge(control, postinst,',
+  },
+  {
+    name: '.rpm spec: Edgemodders',
+    file: 'resources/linux/rpm/code.spec.template',
+    from: /Summary:  Code editing\. Redefined\.\n(Group:[^\n]*\n)Vendor:[^\n]*\nPackager:[^\n]*\n(License:[^\n]*\n)URL:[^\n]*\n/,
+    to: `Summary:  ${LINUX_SUMMARY}\nGroup:    Development/Tools\nVendor:   Edgemodders\n` +
+      'Packager: Edgemodders (https://github.com/Edgemodders/EDGEkit/issues)\nLicense:  @@LICENSE@@\nURL:      https://edgemodders.ai\n',
+  },
+  {
+    // With the comment after it, which would be part of the description: rpm ends that at the next section.
+    name: '.rpm spec: description',
+    file: 'resources/linux/rpm/code.spec.template',
+    from: /%description\nVisual Studio Code is [^\n]*\n\n# Don't generate build_id links[^\n]*\n# versions of VS Code[^\n]*\n/,
+    to: `%description\n${LINUX_DESCRIPTION}\n\n`,
+  },
+  {
+    name: '.rpm install script: no Copilot command or repository',
+    file: 'resources/linux/rpm/code.spec.template',
+    from: /%post\n@@COPILOT_LINK_HELPER@@\n[\s\S]*?\n#fi\n\n/,
+    to: '%post\n# EDGEkit: no repository, and no other command than its own.\n\n',
+  },
+  {
+    name: '.rpm uninstall script: no Copilot command',
+    file: 'resources/linux/rpm/code.spec.template',
+    from: /%postun\n@@COPILOT_LINK_HELPER@@\n[\s\S]*?\nfi\n\n/,
+    to: '%postun\n# EDGEkit: no other command than its own.\n\n',
   },
 ];
 
