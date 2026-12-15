@@ -53,10 +53,34 @@ if (have !== want) throw new Error(`Code - OSS wants Node ${want}; this is Node 
 
 // The app's commit is this repo's, not the upstream tag's (as build.ps1; getVersion.ts reads it).
 const commit = execFileSync('git', ['-C', root, 'rev-parse', 'HEAD'], { encoding: 'utf8' }).trim();
-const env = { ...process.env, BUILD_SOURCEVERSION: commit };
+
+// Upstream's own Linux toolchain, as its CI sets it up (build/azure-pipelines/linux/setup-env.sh): a
+// glibc 2.28 sysroot, Chromium's clang and Electron's libc++, so the native modules build against
+// Electron's V8 headers and run on older distributions. Ubuntu 22.04's GCC 11 fails on those headers
+// (native-keymap, the second Linux run, 2026-12-15). The script downloads them into the checkout's .build,
+// and writes ~/.gyp/include.gypi (the C++ standard for node-gyp), so this script runs where that is fine:
+// the workflow's runner. Its environment is read back and used for npm ci and the build.
+const setupEnv = execFileSync('bash', ['-c', 'source build/azure-pipelines/linux/setup-env.sh >&2 && env -0'], {
+  cwd: checkout,
+  env: { ...process.env, VSCODE_ARCH: 'x64', npm_config_arch: 'x64' },
+  stdio: ['ignore', 'pipe', 'inherit'],
+  maxBuffer: 16 * 1024 * 1024,
+});
+const toolchain = Object.fromEntries(setupEnv.toString('utf8').split('\0').filter(Boolean).map((line) => {
+  const at = line.indexOf('=');
+  return [line.slice(0, at), line.slice(at + 1)];
+}));
+for (const name of ['CC', 'CXX']) {
+  if (!toolchain[name]) throw new Error(`Upstream's setup-env.sh set no ${name}; it has changed. Check build/azure-pipelines/linux/setup-env.sh.`);
+}
+console.log(`Upstream's Linux toolchain: ${toolchain.CXX.split(' ')[0]}`);
+const env = { ...toolchain, BUILD_SOURCEVERSION: commit, npm_config_arch: 'x64', VSCODE_ARCH: 'x64', PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD: '1' };
 const npm = (...rest) => run('npm', rest, { cwd: checkout, env });
 
 // 4. Upstream's Linux tasks: the minified app (VSCode-linux-x64 beside the checkout), then the packages.
+// The preinstall first, as upstream's CI runs it, so Electron's headers are patched before any native
+// module builds.
+run(process.execPath, ['build/npm/preinstall.ts'], { cwd: checkout, env });
 npm('ci');
 for (const task of ['vscode-linux-x64-min', 'vscode-linux-x64-prepare-deb', 'vscode-linux-x64-build-deb', 'vscode-linux-x64-prepare-rpm', 'vscode-linux-x64-build-rpm']) {
   npm('run', 'gulp', '--', task);
