@@ -348,13 +348,13 @@ Each ends with a test, and the phases that let anything in from outside end with
 
 ## Linux (proposed)
 
-**Design only, nothing built** (the owner: "yes ... design first", 2026-12-15). REDbridge's session asked in [#11](https://github.com/Edgemodders/EDGEkit/issues/11) (2026-12-14, at the owner's ask) for a Linux build of the EDGEkit app. The owner wants to test it on the Linux laptop (Pop!_OS 22.04, Flatpak Steam, game 2.51 under Proton) before REDbridge's `linux-native` branch merges into its main. **Nothing is released:** this is a build for a test, kept on a `linux` branch, and Windows stays the only released platform until the owner says otherwise. What REDbridge has ready (a self-contained `REDbridge-<version>-linux-x64.zip`, what works natively and what does not) is in the issue and in [REDbridge's Linux notes](https://github.com/Edgemodders/REDbridge/blob/linux-native/docs/linux.md).
+**L1 built 2026-12-15, on the `linux` branch; not installed or started yet** (the owner: "yes ... design first", then "start L1 with those recommendations", 2026-12-15). REDbridge's session asked in [#11](https://github.com/Edgemodders/EDGEkit/issues/11) (2026-12-14, at the owner's ask) for a Linux build of the EDGEkit app. The owner wants to test it on the Linux laptop (Pop!_OS 22.04, Flatpak Steam, game 2.51 under Proton) before REDbridge's `linux-native` branch merges into its main. **Nothing is released:** this is a build for a test, kept on a `linux` branch, and Windows stays the only released platform until the owner says otherwise. What REDbridge has ready (a self-contained `REDbridge-<version>-linux-x64.zip`, what works natively and what does not) is in the issue and in [REDbridge's Linux notes](https://github.com/Edgemodders/REDbridge/blob/linux-native/docs/linux.md).
 
 Packaging (the owner's decision, 2026-12-14, in the issue): `.tar.gz`, `.deb` and `.rpm`, from upstream's Linux build tasks on an Ubuntu runner. AppImage optional. Flatpak only later, if people ask: its sandbox gets in the way of the Steam library, starting REDbridge, Node and `npx`, `protontricks`, and writing into the Proton prefix.
 
 ### What upstream gives
 
-Read in the 1.143.1 checkout (`E:\Modding\EDGEkit-build\k5\vscode`) on 2026-12-15. Not built yet.
+Read in the 1.143.1 checkout (`E:\Modding\EDGEkit-build\k5\vscode`) on 2026-12-15, before the first build. What the builds then found is after this table.
 
 | Part | Upstream |
 |---|---|
@@ -365,6 +365,15 @@ Read in the 1.143.1 checkout (`E:\Modding\EDGEkit-build\k5\vscode`) on 2026-12-1
 | Desktop files | `resources/linux/code.desktop` (the app) and `code-url-handler.desktop`, whose `MimeType=x-scheme-handler/@@URLPROTOCOL@@` becomes `x-scheme-handler/edgekit` from `product.json`'s `urlProtocol`. So `edgekit://` links (Claude Code's plugin link, EDGEdeck's) work with no change |
 | Icon | `resources/linux/code.png`, installed as `/usr/share/pixmaps/<linuxIconName>.png` (`edgekit.png`); the `.rpm` also takes `resources/linux/rpm/code.xpm` |
 | Updates | `updateService.linux.ts` asks `{updateUrl}/latest-linux-x64.json` with EDGEkit's patch, and on Linux only says an update exists and opens the download page: it never installs one |
+
+Found by building it on GitHub's `ubuntu-22.04` runner (2026-12-15, five runs):
+
+| Found | What EDGEkit does |
+|---|---|
+| Linux's `tar` is GNU tar and reads no zip, so it cannot unpack a VSIX | `bundle.mjs` unpacks with `unzip` on Linux |
+| Ubuntu 22.04's GCC 11 cannot compile native modules against Electron 43's V8 headers (`native-keymap`) | `build-linux.mjs` loads upstream's own Linux toolchain, as its CI does (`build/azure-pipelines/linux/setup-env.sh`): a glibc 2.28 sysroot, Chromium's clang and Electron's libc++. It needs `npm ci` in the checkout's `build` folder first, and writes `~/.gyp/include.gypi`, so run the script on a runner, or on a computer where that is fine |
+| The `.deb` and `.rpm` steps look for `bin/edgekit-tunnel`, upstream's command-line tool in Rust, which Microsoft's CI builds apart | `patch-upstream.mjs` takes it out of the packages; EDGEkit has none on Windows either |
+| The packages' library dependencies: one list differs from upstream's reference, by three glibc symbol versions it no longer needs (2.5 and 2.27). The newest glibc asked for is upstream's, so Pop!_OS 22.04 (glibc 2.35) has it | `patch-upstream.mjs` prints the difference instead of stopping |
 
 What upstream's Linux files say that EDGEkit cannot ship:
 
@@ -407,14 +416,16 @@ Numbered L0 to L4, so they do not clash with K0 to K5 or R0 to R5.
 | Phase | Builds | The test proves |
 |---|---|---|
 | **L0 Design** | This section; the extensions' issues | The owner agrees the plan |
-| **L1 Build** | The `linux` branch: `build-linux.mjs`, the platform in `checkout.mjs`, `run.mjs`, `check-build.mjs` and `bundle.mjs`, the `ubuntu` job | A build-only run on the `linux` branch uploads the three packages; the Windows job still passes |
+| **L1 Build** | The `linux` branch: `build-linux.mjs`, the platform in `checkout.mjs`, `run.mjs`, `check-build.mjs` and `bundle.mjs`, the `ubuntu` job | A build-only run on the `linux` branch uploads the three packages; the Windows job still passes. **Done 2026-12-15**: [run 49613745971](https://github.com/Edgemodders/EDGEkit/actions/runs/49613745971) at 0bf5a2a, both jobs passed (Linux in 14.5 minutes), the artifact `EDGEkit-linux-x64` kept for 30 days. REDcode, EDGEdeck, EDGEmat and EDGEfab are left out (no Linux build yet), so EDGEwave and EDGEhack, which need REDcode, do not start in it |
 | **L2 Brand** | `product/linux` icons; the Linux packaging edits in `patch-upstream.mjs` (text, no Microsoft repository, no Copilot link) | The packages say EDGEkit and Edgemodders, and the `.deb` adds no apt source (`dpkg-deb -I` and its scripts read) |
 | **L3 The owner's test** | The `.deb` from L2 on the Linux laptop, with REDcode's and EDGEdeck's Linux VSIX (released, or from their branches with `--vsix`) and `bridgePath` set to an unzipped `REDbridge-zip-linux` artifact | It installs and starts, opens a folder, signs in to GitHub, installs Claude Code, follows an `edgekit://` link, and REDcode and EDGEdeck reach REDbridge and the game. Then REDbridge's `linux-native` merges |
 | **L4 Release** | Only if the owner decides: the `linux` branch into `main`, `release.mjs` and the manifest for `linux-x64`, the Linux files on GitHub and Nexus, the wiki | Not planned yet |
 
 ### Decisions for the owner
 
-| Decision | Proposed |
+Decided 2026-12-15 (the owner: "start L1 with those recommendations"), as proposed:
+
+| Decision | Decided |
 |---|---|
 | A Node build script or a shell one | Node (`build-linux.mjs`), like the other tools, so it can later build Windows too |
 | Extensions with no Linux build yet | Left out and listed, with `--vsix` for the test |
