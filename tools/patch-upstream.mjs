@@ -609,13 +609,25 @@ const edits = [
     // The edgekit command runs the app as plain Node, which stops at a NODE_OPTIONS it does not know:
     // "--openssl-legacy-provider is not allowed in NODE_OPTIONS" (the owner's Linux laptop, 2026-12-15; a
     // common setting for old webpack projects). Upstream's macOS launcher puts it aside under another name,
-    // which the integrated terminal puts back (terminalEnvironment.ts); its Linux one does not.
+    // which the integrated terminal puts back, on macOS only; its Linux launcher does not. With the next edit.
     name: 'Linux edgekit command: NODE_OPTIONS put aside, as on macOS',
     file: 'resources/linux/bin/code.sh',
     from: 'ELECTRON_RUN_AS_NODE=1 "$ELECTRON" "$CLI" "$@"\n',
     to: '# EDGEkit: as upstream\'s macOS launcher.\n' +
       'export VSCODE_NODE_OPTIONS="$NODE_OPTIONS"\nexport VSCODE_NODE_REPL_EXTERNAL_MODULE="$NODE_REPL_EXTERNAL_MODULE"\n' +
       'unset NODE_OPTIONS\nunset NODE_REPL_EXTERNAL_MODULE\nELECTRON_RUN_AS_NODE=1 "$ELECTRON" "$CLI" "$@"\n',
+  },
+  {
+    name: 'Linux terminal: NODE_OPTIONS put back, as on macOS',
+    file: 'src/vs/workbench/contrib/terminal/common/terminalEnvironment.ts',
+    from: "\t\tif (isMacintosh) {\n\t\t\t// Restore NODE_OPTIONS if it was set\n",
+    to: "\t\tif (!isWindows) { // EDGEkit: Linux too (its edgekit command puts them aside)\n\t\t\t// Restore NODE_OPTIONS if it was set\n",
+  },
+  {
+    name: 'Linux terminal: NODE_OPTIONS put back (import)',
+    file: 'src/vs/workbench/contrib/terminal/common/terminalEnvironment.ts',
+    from: 'import { IProcessEnvironment, isWindows, isMacintosh, language, OperatingSystem }',
+    to: 'import { IProcessEnvironment, isWindows, language, OperatingSystem }',
   },
   // L2: the Linux packages say EDGEkit and Edgemodders, and touch nothing that belongs to VS Code.
   // Upstream's install script adds Microsoft's apt repository and key, and its uninstall script deletes
