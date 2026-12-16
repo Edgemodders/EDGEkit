@@ -25,6 +25,9 @@ function orgExtensions() {
     }
     for (const { path } of tree) {
       if (!path.endsWith('package.json') || path.includes('node_modules')) continue;
+      // Not the stand-ins a repo keeps for its own tests, such as tools/smoke/stub: EDGEfx's said REDcode
+      // was 99.0.0 (2026-12-16). No released extension lives in a tools or test folder.
+      if (/(^|\/)(tools|tests?|fixtures)\//.test(path)) continue;
       const p = JSON.parse(Buffer.from(gh(`repos/${ORG}/${repo}/contents/${path}`).content, 'base64').toString('utf8'));
       // Not an extension, or a pack (EDGEkit's own, which lists the others).
       if (!p.engines?.vscode || !p.publisher || p.extensionPack) continue;
