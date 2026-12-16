@@ -373,6 +373,7 @@ Found by building it on GitHub's `ubuntu-22.04` runner (2026-12-15, five runs):
 | Linux's `tar` is GNU tar and reads no zip, so it cannot unpack a VSIX | `bundle.mjs` unpacks with `unzip` on Linux |
 | Ubuntu 22.04's GCC 11 cannot compile native modules against Electron 43's V8 headers (`native-keymap`) | `build-linux.mjs` loads upstream's own Linux toolchain, as its CI does (`build/azure-pipelines/linux/setup-env.sh`): a glibc 2.28 sysroot, Chromium's clang and Electron's libc++. It needs `npm ci` in the checkout's `build` folder first, and writes `~/.gyp/include.gypi`, so run the script on a runner, or on a computer where that is fine |
 | The `.deb` and `.rpm` steps look for `bin/edgekit-tunnel`, upstream's command-line tool in Rust, which Microsoft's CI builds apart | `patch-upstream.mjs` takes it out of the packages; EDGEkit has none on Windows either |
+| The `edgekit` command stops when the shell sets a `NODE_OPTIONS` that EDGEkit's Node does not take ("--openssl-legacy-provider is not allowed in NODE_OPTIONS", the owner's laptop, 2026-12-15). Upstream's macOS launcher puts the setting aside and its terminal puts it back; its Linux launcher does neither | `patch-upstream.mjs` does both on Linux (659513a), and `smoke-linux.mjs` checks the command with that setting. In the build of [run 49680526051](https://github.com/Edgemodders/EDGEkit/actions/runs/49680526051), not in the one the owner's test started on |
 | The packages' library dependencies: one list differs from upstream's reference, by three glibc symbol versions it no longer needs (2.5 and 2.27). The newest glibc asked for is upstream's, so Pop!_OS 22.04 (glibc 2.35) has it | `patch-upstream.mjs` prints the difference instead of stopping |
 
 What upstream's Linux files say that EDGEkit cannot ship:
@@ -426,7 +427,7 @@ Numbered L0 to L4, so they do not clash with K0 to K5 or R0 to R5.
 
 ### The owner's test, part 1: EDGEkit alone
 
-Not run yet (dashboard EK7). On the Linux laptop (Pop!_OS 22.04), with the `.deb` from run 49664811444 (artifact `EDGEkit-linux-x64`, kept until 2027-01-14). REDcode, EDGEdeck, EDGEmat and EDGEfab are not in this build, so EDGEwave and EDGEhack, which need REDcode, do not start.
+Partly run (dashboard EK7): 7.1 passed on 2026-12-15, 7.2 to 7.9 left. On the Linux laptop (Pop!_OS 22.04), with the `.deb` from run 49664811444 (artifact `EDGEkit-linux-x64`, kept until 2027-01-14). REDcode, EDGEdeck, EDGEmat and EDGEfab are not in this build, so EDGEwave and EDGEhack, which need REDcode, do not start.
 
 | # | Do | Should see |
 |---|---|---|
