@@ -605,6 +605,18 @@ const edits = [
     from: "\t// Add the tunnel binary.\n\tfiles.push(path.join(buildDir, 'bin', product.tunnelApplicationName));\n",
     to: "\t// EDGEkit: no tunnel binary (bin/<app>-tunnel), which its build does not make.\n",
   },
+  {
+    // The edgekit command runs the app as plain Node, which stops at a NODE_OPTIONS it does not know:
+    // "--openssl-legacy-provider is not allowed in NODE_OPTIONS" (the owner's Linux laptop, 2026-12-15; a
+    // common setting for old webpack projects). Upstream's macOS launcher puts it aside under another name,
+    // which the integrated terminal puts back (terminalEnvironment.ts); its Linux one does not.
+    name: 'Linux edgekit command: NODE_OPTIONS put aside, as on macOS',
+    file: 'resources/linux/bin/code.sh',
+    from: 'ELECTRON_RUN_AS_NODE=1 "$ELECTRON" "$CLI" "$@"\n',
+    to: '# EDGEkit: as upstream\'s macOS launcher.\n' +
+      'export VSCODE_NODE_OPTIONS="$NODE_OPTIONS"\nexport VSCODE_NODE_REPL_EXTERNAL_MODULE="$NODE_REPL_EXTERNAL_MODULE"\n' +
+      'unset NODE_OPTIONS\nunset NODE_REPL_EXTERNAL_MODULE\nELECTRON_RUN_AS_NODE=1 "$ELECTRON" "$CLI" "$@"\n',
+  },
   // L2: the Linux packages say EDGEkit and Edgemodders, and touch nothing that belongs to VS Code.
   // Upstream's install script adds Microsoft's apt repository and key, and its uninstall script deletes
   // them, an installed VS Code's too. check-build.mjs reads the finished packages for what must not be there.

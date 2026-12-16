@@ -34,7 +34,12 @@ const deb = join(linuxPackages, readdirSync(linuxPackages).find((f) => f.endsWit
 execFileSync('sudo', ['apt-get', 'install', '-y', deb], { stdio: 'inherit' });
 check(aptState() === before, 'the install adds no apt source or signing key');
 check(run(app, '--version').split('\n')[0] === version, `${app} --version says ${version}`);
-check(run('xdg-mime', 'query', 'default', `x-scheme-handler/${product.urlProtocol}`).trim() === `${product.linuxDesktopName}.UrlHandler.desktop`, `${product.urlProtocol}:// links open EDGEkit`);
+// A NODE_OPTIONS the app's Node does not take must not stop the command (the owner's laptop, 2026-12-15).
+const odd = { ...process.env, NODE_OPTIONS: '--openssl-legacy-provider' };
+let oddVersion = '';
+try { oddVersion = execFileSync(app, ['--version'], { encoding: 'utf8', env: odd }).split('\n')[0]; } catch { /* reported below */ }
+check(oddVersion === version, `${app} --version works with NODE_OPTIONS=--openssl-legacy-provider`);
+check(run('xdg-mime','query', 'default', `x-scheme-handler/${product.urlProtocol}`).trim() === `${product.linuxDesktopName}.UrlHandler.desktop`, `${product.urlProtocol}:// links open EDGEkit`);
 check(!run('bash', '-c', 'command -v copilot || true').includes('/usr/bin/copilot'), 'no copilot command');
 
 // Start it, as a first launch, and look at it.
