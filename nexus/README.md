@@ -50,7 +50,7 @@ The key: on the dev PC `%APPDATA%\Edgemodders\nexus-key.txt`, encrypted for the 
 
 The first pull (2026-10-26) found the page at 1.140.1, its main file uploaded by hand, and screenshots added on Nexus; they are in `description.bbcode` now.
 
-**Nothing about a paid service** (the owner, 2026-12-17; REDcode's `CLAUDE.md` has the rule): no names, prices or keys, and no feature that needs one, in the description, the changelog summaries or the images. Leave such a feature off the page whole. `node tools/nexus-words.mjs nexus/description.bbcode` checks the text, and a release run that updates Nexus stops on it; look at the images yourself. The wiki, the docs and the README still say what a feature needs.
+**Nothing about a paid service** (the owner, 2026-12-17; REDcode's `CLAUDE.md` has the rule): no names, prices or keys, and no feature that needs one, in the description, the changelog summaries or the images. Leave such a feature off the page whole. `node tools/nexus-words.mjs nexus/description.bbcode` checks the text, and a release run that updates Nexus stops on it (a copy of REDcode's, the one list for every Edgemodders repo: copy it again when it changes there, never edit it here); look at the images yourself. The wiki, the docs and the README still say what a feature needs.
 
 Keep these in step with the repo's status (README, docs/index.md):
 
