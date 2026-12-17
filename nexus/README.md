@@ -15,10 +15,10 @@ The source of EDGEkit's Nexus Mods page lives here, so updates are edits in the 
 | Mod name | EDGEkit |
 | Version | The release version, from `version.json` (1.140.1 is the first, released on GitHub on 2026-10-22; 1.140.2 on 2026-10-26; 1.140.3 on 2026-11-01; 1.140.4 and 1.140.5 on 2026-11-04; 1.140.6 on 2026-11-12) |
 | Category | Utilities, or Modders Resources and Tutorials (check the list for Cyberpunk 2077 when creating the page) |
-| Brief overview | One editor for Cyberpunk 2077 modding, with every EDGE tool built in and AI included. A build of Code - OSS with REDcode, EDGEdeck, EDGEmat, EDGEwave, REDscript IDE and the HUD theme inside, and Claude Code on first start. Track to hear when it releases. (255 characters at most; this is 254. Now that 1.140.1 is out, the last sentence needs new words before the page goes public) |
+| Brief overview | One editor for Cyberpunk 2077 modding, with every EDGE tool built in: game files, mods, materials, sounds, saves, quests, quickhacks, props and maps. A build of Code - OSS for Windows, with a HUD theme. (255 characters at most; changed by hand on Nexus, as its API does not take it) |
 | Author | Edgemodders |
 | Language | English |
-| Primary image | `docs/assets/brand/social.png` (1280 x 640). The banner (`docs/assets/brand/banner.png`) is already at the top of the description |
+| Primary image | `docs/assets/brand/nexus-social.png` (1280 x 640), uploaded by hand. The banner (`docs/assets/brand/nexus-banner.png`) is at the top of the description, loaded from `main`: a change to it shows on Nexus as soon as it is pushed |
 | Requirements | None to install EDGEkit itself. In the requirements section: REDnode for the in-game features, once it has a Nexus page |
 | Permissions | MIT: open source, free to modify and redistribute with the license notice. Bundled third-party parts keep their own licenses (listed in the app's third-party notices) |
 | Tags | Utility, modders resource, tools |
@@ -49,6 +49,8 @@ Before building, it checks the page and stops if the description was changed on 
 The key: on the dev PC `%APPDATA%\Edgemodders\nexus-key.txt`, encrypted for the owner's Windows user (see EDGErepo's `tools/nexus/api.mjs`); in CI the organization's `NEXUS_KEY` secret.
 
 The first pull (2026-10-26) found the page at 1.140.1, its main file uploaded by hand, and screenshots added on Nexus; they are in `description.bbcode` now.
+
+**Nothing about a paid service** (the owner, 2026-12-17; REDcode's `CLAUDE.md` has the rule): no names, prices or keys, and no feature that needs one, in the description, the changelog summaries or the images. Leave such a feature off the page whole. `node tools/nexus-words.mjs nexus/description.bbcode` checks the text, and a release run that updates Nexus stops on it; look at the images yourself. The wiki, the docs and the README still say what a feature needs.
 
 Keep these in step with the repo's status (README, docs/index.md):
 

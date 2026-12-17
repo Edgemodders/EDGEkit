@@ -1,13 +1,16 @@
 # Renders the brand images from tools/brand/brand.html with headless Chrome,
 # then regenerates the README badges.
 #
-#   .\tools\brand\render.ps1
+#   .\tools\brand\render.ps1             all of them
+#   .\tools\brand\render.ps1 -NexusOnly  only the Nexus page's two
 #
 # Output (committed):
 #   docs/assets/brand/banner.png   2560 x 640  (1280 x 320 at 2x), README header
 #   docs/assets/brand/social.png   1280 x 640, upload in Settings > General > Social preview
+#   docs/assets/brand/nexus-banner.png, nexus-social.png   the same for the Nexus page (banner, main image)
 #   docs/assets/brand/badges/*.svg
 #   docs/assets/brand/icon.png           256 x 256, app and site icon
+param([switch] $NexusOnly)
 
 $ErrorActionPreference = 'Stop'
 
@@ -39,6 +42,12 @@ function Render($query, $file, $width, $height, $scale) {
     if (-not (Test-Path $target)) { throw "Render failed: $file" }
     Write-Output "Rendered $target"
 }
+
+# The Nexus page's images, without "AI included". The page loads its banner from main, so a change to
+# nexus-banner.png shows there as soon as it is pushed.
+Render 'banner&nexus' 'nexus-banner.png' 1280 320 2
+Render 'social&nexus' 'nexus-social.png' 1280 640 1
+if ($NexusOnly) { return }
 
 Render 'banner' 'banner.png' 1280 320 2
 Render 'social' 'social.png' 1280 640 1

@@ -96,6 +96,11 @@ jobs:
         run: |
           node tools/check-bbcode.mjs
           if ($LASTEXITCODE) { exit 1 }
+          # Nothing about a paid service on Nexus (the owner, 2026-12-17).
+          node tools/nexus-notes.mjs --out "$env:RUNNER_TEMP/nexus-words.txt"
+          if ($LASTEXITCODE) { exit 1 }
+          node tools/nexus-words.mjs nexus/description.bbcode "$env:RUNNER_TEMP/nexus-words.txt"
+          if ($LASTEXITCODE) { exit 1 }
           $version = (Get-Content version.json -Raw | ConvertFrom-Json).version
           node "$env:RUNNER_TEMP/EDGErepo/tools/nexus/nexus.mjs" check --version $version
 

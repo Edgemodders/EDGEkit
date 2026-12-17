@@ -86,6 +86,8 @@ h1 span { color: var(--yellow); }
 </div>
 <script>
   if (location.search.includes("social")) document.body.classList.add("social");
+  // The Nexus page's own images: nothing that needs a paid service (the owner, 2026-12-17).
+  if (location.search.includes("nexus")) document.querySelector(".tag").textContent = "One editor for Cyberpunk 2077 modding: every EDGE tool built in.";
 </script>
 </body>
 </html>
