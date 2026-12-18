@@ -77,6 +77,13 @@ class EdgekitFirstRunContribution extends Disposable implements IWorkbenchContri
 		if ((this.onboardingService as { isShowing?: boolean }).isShowing) {
 			await Event.toPromise(this.onboardingService.onDidDismiss);
 		}
+		// For test runs (the owner, 2026-12-18): EDGEKIT_NO_FIRST_RUN set to anything installs nothing and asks
+		// nothing, and records nothing, so a later start without it behaves as a first start. The command
+		// EDGEkit: Set Up Claude Code for EDGE still works.
+		if (env['EDGEKIT_NO_FIRST_RUN']) {
+			this.logService.info('EDGEkit: EDGEKIT_NO_FIRST_RUN is set, so no first-start installs and no setup question.');
+			return;
+		}
 		if (ids.length && this.galleryService.isEnabled()) {
 			await this.installOnce(ids);
 		}

@@ -6,6 +6,10 @@ How it is kept (the Edgemodders changelog convention, EDGEkit #4): a section per
 
 ## Unreleased
 
+**Other**
+
+- For test runs only: two environment variables, `EDGEKIT_NO_URL_HANDLER` and `EDGEKIT_NO_FIRST_RUN`, keep EDGEkit from taking `edgekit://` links and from its first-start installs ([dev setup](docs/dev-setup.md), "Test runs"). Nothing changes when they are not set.
+
 ## 1.143.3 (2026-12-13)
 
 <!-- nexus

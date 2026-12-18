@@ -582,6 +582,15 @@ const edits = [
     to: '.onboarding-a-overlay {\n\tposition: fixed;\n\tinset: 0;\n' +
       '\tz-index: 2540; /* EDGEkit: under notification toasts (2545), quick input (2550) and dialogs (2575) */\n',
   },
+  {
+    // For test runs (the owner, 2026-12-18): every start of an installed build registers its own exe as the
+    // edgekit:// handler on Windows, so a copy of the app folder took the links from the installed EDGEkit
+    // (EDGEweb's trial runs, 2026-12-17). EDGEKIT_NO_URL_HANDLER set to anything leaves the handler alone.
+    name: 'Test runs: EDGEKIT_NO_URL_HANDLER leaves the edgekit:// handler alone',
+    file: 'src/vs/platform/url/electron-main/electronUrlListener.ts',
+    from: '\t\tif (isWindows && !environmentMainService.isPortable) {\n',
+    to: "\t\tif (isWindows && !environmentMainService.isPortable && !process.env['EDGEKIT_NO_URL_HANDLER']) { // EDGEkit: not in test runs\n",
+  },
 ];
 
 for (const { name, file, dir, match, all, from, to } of edits) {

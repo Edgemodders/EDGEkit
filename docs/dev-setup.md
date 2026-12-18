@@ -97,6 +97,15 @@ The app is `EDGEkit.exe` in `VSCode-win32-x64` beside the checkout (E:\Modding\E
 
 Start it with **F5** in this repo (`.vscode/launch.json`), or `node tools/run.mjs [folder]`. "Run EDGEkit (first launch)" (`--fresh`) starts it with a new, empty settings folder, so the one-time screens show again.
 
+**Test runs** (from the build after 1.143.3; the owner, 2026-12-18). Two environment variables, set to anything, for runs that must leave the PC as it was:
+
+| Variable | What it stops |
+|---|---|
+| `EDGEKIT_NO_URL_HANDLER` | On Windows, every start registers the starting `EDGEkit.exe` as the `edgekit://` handler (upstream's way), so a copy of the app folder takes the links from the installed EDGEkit until the installed one starts again (EDGEweb's trial runs, 2026-12-17) |
+| `EDGEKIT_NO_FIRST_RUN` | The first-start installs (Claude Code from Open VSX) and the question about setting up EDGEchat. Nothing is recorded, so a later start without it is still a first start. **EDGEkit: Set Up Claude Code for EDGE** still works |
+
+Use them with their own `--user-data-dir` and `--extensions-dir`, and never Restart to Update or an installer in a test run.
+
 | Problem | Cause | Fix |
 |---|---|---|
 | The app exits at once, or prints `bad option` | Started from a terminal inside VS Code, which sets `ELECTRON_RUN_AS_NODE=1`, so the app runs as plain Node (found 2026-10-18) | Use F5 or `tools/run.mjs`, which remove them. Or start it from Explorer or the Start menu |
