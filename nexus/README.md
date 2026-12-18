@@ -15,10 +15,10 @@ The source of EDGEkit's Nexus Mods page lives here, so updates are edits in the 
 | Mod name | EDGEkit |
 | Version | The release version, from `version.json` (1.140.1 is the first, released on GitHub on 2026-10-22; 1.140.2 on 2026-10-26; 1.140.3 on 2026-11-01; 1.140.4 and 1.140.5 on 2026-11-04; 1.140.6 on 2026-11-12) |
 | Category | Utilities, or Modders Resources and Tutorials (check the list for Cyberpunk 2077 when creating the page) |
-| Brief overview | One editor for Cyberpunk 2077 modding, with every EDGE tool built in: game files, mods, materials, sounds, saves, quests, quickhacks, props and maps. A build of Code - OSS for Windows, with a HUD theme. (255 characters at most; changed by hand on Nexus, as its API does not take it) |
+| Brief overview | One editor for Cyberpunk 2077 modding, with every EDGE tool built in: game files, mods, materials, sounds, saves, quests, quickhacks, props and maps. A build of Code - OSS for Windows, with a HUD theme. (255 characters at most; changed by hand on Nexus, as its API does not take it. The owner kept the one on Nexus, 2026-12-18) |
 | Author | Edgemodders |
 | Language | English |
-| Primary image | `docs/assets/brand/nexus-social.png` (1280 x 640), uploaded by hand. The banner (`docs/assets/brand/nexus-banner.png`) is at the top of the description, loaded from `main`: a change to it shows on Nexus as soon as it is pushed |
+| Primary image | The one on Nexus stays (the owner, 2026-12-18: the page is fine as it is, EDGEkit not being a game mod). `docs/assets/brand/nexus-social.png` (1280 x 640) is ready if it is ever replaced by hand. The banner (`docs/assets/brand/nexus-banner.png`) is at the top of the description, loaded from `main`: a change to it shows on Nexus as soon as it is pushed |
 | Requirements | None to install EDGEkit itself. In the requirements section: REDnode for the in-game features, once it has a Nexus page |
 | Permissions | MIT: open source, free to modify and redistribute with the license notice. Bundled third-party parts keep their own licenses (listed in the app's third-party notices) |
 | Tags | Utility, modders resource, tools |
