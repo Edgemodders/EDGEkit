@@ -81,6 +81,10 @@ try {
     if ($Server) {
         npm run gulp -- vscode-reh-web-win32-x64-min
         if ($LASTEXITCODE) { throw 'The server build failed.' }
+        npm run gulp -- compile-web-extensions-build
+        if ($LASTEXITCODE) { throw "Building the extensions' browser parts failed." }
+        node (Join-Path $PSScriptRoot 'server-web-parts.mjs')
+        if ($LASTEXITCODE) { throw "Adding the extensions' browser parts failed." }
         return
     }
     # The minified Windows app, the update helper the installer ships in tools\, then the

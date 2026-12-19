@@ -74,8 +74,8 @@ try {
   check('the folder can be trusted', trusted, String(trusted));
   await until(() => run("[...document.querySelectorAll('.activitybar .action-label')].some((x) => /EDGEwave/.test(x.getAttribute('aria-label') ?? ''))"), 15000);
   await sleep(3000);
-  const text = JSON.parse(await run(`JSON.stringify({ title: document.title, background: getComputedStyle(document.querySelector('.monaco-workbench')).backgroundColor, theme: document.querySelector('.monaco-workbench').className.match(/edgemodders\\S*|vs-dark|vs/)?.[0], bar: [...document.querySelectorAll('.activitybar .action-label')].map((x) => x.getAttribute('aria-label')).filter(Boolean), status: [...document.querySelectorAll('.statusbar-item')].map((x) => x.textContent.trim()).filter(Boolean), explorer: document.querySelector('.explorer-folders-view')?.innerText })`));
-  check("EDGEkit's name and theme", /EDGEkit/.test(text.title) && /edgemodders/.test(text.theme ?? ''), `title "${text.title}", theme ${text.theme}, background ${text.background}`);
+  const text = JSON.parse(await run(`JSON.stringify({ title: document.title, background: getComputedStyle(document.querySelector('.monaco-workbench')).backgroundColor, bar: [...document.querySelectorAll('.activitybar .action-label')].map((x) => x.getAttribute('aria-label')).filter(Boolean), status: [...document.querySelectorAll('.statusbar-item')].map((x) => x.textContent.trim()).filter(Boolean), explorer: document.querySelector('.explorer-folders-view')?.innerText })`));
+  check("EDGEkit's name and theme", /EDGEkit/.test(text.title) && text.background === 'rgb(8, 9, 13)', `title "${text.title}", background ${text.background} (the HUD theme's is rgb(8, 9, 13))`);
   check('the PC\'s folder', /hello\.txt/.test(text.explorer ?? ''), JSON.stringify(text.explorer));
   check('the EDGE tools are there', ['REDcode', 'EDGEdeck', 'EDGEmat', 'EDGEwave'].every((n) => text.bar.some((x) => x.includes(n))), text.bar.join(' | '));
   check('no Copilot or chat', !text.bar.concat(text.status).some((x) => /copilot|chat/i.test(x)), text.status.join(' | '));
@@ -100,6 +100,8 @@ try {
   await sleep(1000); await shot('r0-2.png');
   const outside = [...hosts].filter(([h]) => !h.startsWith('127.0.0.1'));
   check("no request to Microsoft's servers", !outside.some(([h]) => /vscode-cdn|microsoft|visualstudio|msecnd|azure/i.test(h)), `outside this PC: ${outside.map(([h, p]) => h + p).join(', ') || 'nothing'}`);
+  const broken = errors.filter((x) => /Activating extension .* failed/.test(x));
+  check('every extension starts', !broken.length, broken.join('; ') || 'no failure in the console');
   console.log(`console errors (${errors.length}): ${[...new Set(errors)].slice(0, 8).join('\n  ')}`);
 } catch (e) { check('the run', false, e.stack); } finally {
   chrome?.kill();

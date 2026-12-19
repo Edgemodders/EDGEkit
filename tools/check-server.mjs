@@ -24,6 +24,12 @@ for (const e of json(root, 'extensions.json').extensions.filter((x) => x.builtIn
   if (have === e.version) console.log(`ok    ${e.id} ${have}`);
 }
 check(!existsSync(join(server, 'extensions', 'copilot')), 'Copilot is in the server.');
+// An extension that names a browser part must have it (tools/server-web-parts.mjs).
+for (const name of readdirSync(join(server, 'extensions'))) {
+  const manifest = join(server, 'extensions', name, 'package.json');
+  const browser = existsSync(manifest) && json(manifest).browser;
+  if (browser) check([browser, `${browser}.js`].some((f) => { const p = join(server, 'extensions', name, f); return existsSync(p) && statSync(p).isFile(); }), `${name} has no browser part (${browser}).`);
+}
 check(existsSync(join(server, 'node.exe')), 'There is no node.exe.');
 try { webviewPage(server, 'http://127.0.0.1:1'); } catch (err) { problems.push(err.message); }
 
