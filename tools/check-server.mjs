@@ -1,5 +1,5 @@
 // Checks Remote control's server after tools/build.ps1 -Server (design, "Remote control", R0): EDGEkit's name and
-// version, every built-in extension at its pin, no Copilot, the webview page remote/front.mjs changes still as it
+// version, every built-in extension at its pin, no Copilot, the webview page remote/webviews.mjs changes still as it
 // expects, and its size, unpacked and by part.
 //   node tools/check-server.mjs [folder]
 import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';

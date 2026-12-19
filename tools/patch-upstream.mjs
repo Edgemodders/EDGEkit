@@ -618,13 +618,13 @@ const edits = [
   },
   {
     // Upstream's browser workbench loads every webview (EDGEdeck's page, EDGEmat, the tours) from Microsoft's
-    // CDN, at the app's commit, where EDGEkit's are not. EDGEkit's front (remote/front.mjs) serves them from the
+    // CDN, at the app's commit, where EDGEkit's are not. EDGEkit's gate (remote/gate.mjs) serves them from the
     // PC on an origin of their own, and names it in this header, which it never passes on from outside. Without
     // the header the webviews stay empty (.invalid is a name that never resolves): never the CDN.
     name: 'Server: the webviews come from the PC (the origin)',
     file: 'src/vs/server/node/webClientServer.ts',
     from: "\t\tconst staticRoute = posix.join(basePath, this._productPath, STATIC_PATH);\n",
-    to: "\t\t// EDGEkit: where the webviews' page is served (remote/front.mjs), never Microsoft's CDN.\n" +
+    to: "\t\t// EDGEkit: where the webviews' page is served (remote/gate.mjs), never Microsoft's CDN.\n" +
       "\t\tconst givenWebviewOrigin = getFirstHeader('x-edgekit-webview-origin');\n" +
       "\t\tconst webviewOrigin = givenWebviewOrigin && /^https?:\\/\\/[a-z0-9.-]+(:\\d+)?$/.test(givenWebviewOrigin) ? givenWebviewOrigin : 'https://webviews.invalid';\n\n" +
       "\t\tconst staticRoute = posix.join(basePath, this._productPath, STATIC_PATH);\n",

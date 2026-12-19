@@ -1,15 +1,26 @@
-// Remote control R0's test: the server in a headless Chrome on this PC, with scratch folders.
-//   node tools/server-test.mjs <this repo> <server folder> <work folder>
+// Remote control's test in a real browser: the agent (as the tray program drives it), the editor's server and a
+// headless Chrome, with scratch folders. Nothing leaves this PC: a stand-in with a self-signed certificate plays
+// Cloudflare's tunnels and remote.edgemodders.ai, and Chrome is told those names are here.
+//   node tools/server-test.mjs <this repo> <server folder> <work folder>        pairs through the stand-in tunnel
+//   node tools/server-test.mjs <this repo> <server folder> <work folder> local  opens on this PC, no tunnel
+// Needs openssl (Git has it) and Chrome. The two can run at the same time, with a work folder each.
 import { execFileSync, spawn } from 'node:child_process';
-import { mkdirSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { request } from 'node:http';
+import { createServer as createTls } from 'node:https';
+import net from 'node:net';
 import { join } from 'node:path';
+import { createInterface } from 'node:readline';
 
-const [repo, server, work] = process.argv.slice(2);
+const [repo, server, work, mode] = process.argv.slice(2);
+const local = mode === 'local';
+const LOADER = 'remote.edgemodders.ai';
+const TUNNEL = ['test-work-bench.trycloudflare.com', 'test-web-views.trycloudflare.com'];
 const sleep = (ms) => new Promise((f) => setTimeout(f, ms));
 const results = [];
 const check = (what, ok, seen) => { results.push(!!ok); console.log(`${ok ? 'PASS' : 'FAIL'} ${what}: ${seen}`); };
-async function until(fn, ms = 20000) { const end = Date.now() + ms; let v; while (Date.now() < end) { try { v = await fn(); if (v) return v; } catch { /* not yet */ } await sleep(200); } return v; }
+async function until(fn, ms = 20000) { const end = Date.now() + ms; let v; while (Date.now() < end) { try { v = await fn(); if (v) return v; } catch { /* not yet */ } await sleep(150); } return v; }
+const freePort = () => new Promise((done) => { const s = net.createServer().listen(0, '127.0.0.1', () => { const { port } = s.address(); s.close(() => done(port)); }); });
 
 for (const d of ['project', 'library', 'game/bin/x64']) mkdirSync(join(work, d), { recursive: true });
 for (const d of ['data', 'chrome']) rmSync(join(work, d), { recursive: true, force: true });
@@ -17,26 +28,54 @@ writeFileSync(join(work, 'project', 'hello.txt'), 'hello from the PC\n');
 const desktop = join(work, 'desktop-settings.json');
 writeFileSync(desktop, `{ // the desktop's\n  "edgedeck.libraryPath": ${JSON.stringify(join(work, 'library'))},\n  "edgedeck.gamePath": ${JSON.stringify(join(work, 'game'))},\n  "editor.fontSize": 22,\n}`);
 
+const ports = [await freePort(), await freePort()];
+// The stand-in: HTTPS in front, plain HTTP to the gate behind, as cloudflared does it.
+let front = null;
+if (!local) {
+  const [key, cert] = ['key.pem', 'cert.pem'].map((f) => join(work, f));
+  execFileSync('openssl', ['req', '-x509', '-newkey', 'ec', '-pkeyopt', 'ec_paramgen_curve:prime256v1', '-nodes', '-keyout', key, '-out', cert, '-days', '2', '-subj', '/CN=edgekit-test', '-addext', `subjectAltName=DNS:${LOADER},DNS:*.trycloudflare.com`], { stdio: 'ignore', env: { ...process.env, MSYS_NO_PATHCONV: '1' } });
+  const behind = (req) => ports[TUNNEL.indexOf(req.headers.host)];
+  const added = (req) => ({ ...req.headers, 'cf-connecting-ip': '203.0.113.7', 'x-forwarded-for': '203.0.113.7', 'x-forwarded-proto': 'https' });
+  front = createTls({ key: readFileSync(key), cert: readFileSync(cert) }, (req, res) => {
+    if (req.headers.host === LOADER) {
+      const name = { '/': 'index.html', '/loader.js': 'loader.js', '/loader.css': 'loader.css' }[req.url];
+      if (!name) { res.writeHead(404); return void res.end(); }
+      res.writeHead(200, { 'content-type': { html: 'text/html', js: 'text/javascript', css: 'text/css' }[name.split('.')[1]] });
+      return void res.end(readFileSync(join(repo, 'remote/loader', name)));
+    }
+    const up = request({ host: '127.0.0.1', port: behind(req), method: req.method, path: req.url, headers: added(req) }, (r) => { res.writeHead(r.statusCode, r.headers); r.pipe(res); });
+    up.on('error', () => { if (!res.headersSent) res.writeHead(502); res.end(); });
+    res.on('close', () => up.destroy());
+    req.pipe(up);
+  });
+  front.on('upgrade', (req, socket, head) => {
+    const up = net.connect(behind(req), '127.0.0.1', () => { up.write(`GET ${req.url} HTTP/1.1\r\n${Object.entries(added(req)).map(([k, v]) => `${k}: ${v}`).join('\r\n')}\r\n\r\n`); up.write(head); socket.pipe(up).pipe(socket); });
+    for (const [a, b] of [[up, socket], [socket, up]]) { a.on('error', () => b.destroy()); a.on('close', () => b.destroy()); }
+  });
+  await new Promise((f) => front.listen(0, '127.0.0.1', f));
+}
+
 const started = Date.now();
-const host = spawn(process.execPath, [join(repo, 'remote/start.mjs'), server, '--data', join(work, 'data'), '--settings', desktop, '--folder', join(work, 'project')], { stdio: ['ignore', 'pipe', 'pipe'] });
-let out = '';
-host.stdout.on('data', (d) => { out += d; }); host.stderr.on('data', (d) => { out += d; });
+const seconds = () => `${((Date.now() - started) / 1000).toFixed(1)} s`;
+const agent = spawn(process.execPath, [join(repo, 'remote/agent.mjs'), server, '--data', join(work, 'data'), '--settings', desktop, '--folder', join(work, 'project'), '--port', String(ports[0]), '--webview-port', String(ports[1]), ...(local ? ['--local'] : ['--test-tunnel', TUNNEL.join(',')])], { stdio: ['pipe', 'pipe', 'pipe'] });
+const heard = {}; // the last message of each kind
+let trouble = '';
+createInterface({ input: agent.stdout }).on('line', (l) => { const m = JSON.parse(l); heard[m.t] = m; if (m.t === 'log') trouble += `${m.text}\n`; });
+agent.stderr.on('data', (d) => { trouble += d; });
+const tell = (m) => agent.stdin.write(`${JSON.stringify(m)}\n`);
 let chrome;
 try {
-  const url = await until(() => /open: (\S+)/.exec(out)?.[1], 30000);
-  if (!url) throw new Error(`not started: ${out.slice(-600)}`);
-  const origin = new URL(url).origin;
-  const webviews = /webviews: (\S+)/.exec(out)[1];
-  check('the server starts', true, `${((Date.now() - started) / 1000).toFixed(1)} s; ${/settings from.*/.exec(out)[0]}`);
+  await until(() => ['on', 'off'].includes(heard.state?.status), 40000);
+  if (heard.state?.status !== 'on') throw new Error(`not on: ${JSON.stringify(heard.state)} ${trouble.slice(-600)}`);
+  check('the agent turns on', true, `${seconds()}; ${heard.state.text}`);
+  const netstat = execFileSync('netstat', ['-ano'], { encoding: 'utf8' }).split('\n').filter((l) => /LISTENING/.test(l) && ports.some((p) => l.includes(`:${p} `)));
+  check('only this PC can reach it directly', netstat.length === 2 && netstat.every((l) => l.includes('127.0.0.1:')), netstat.map((l) => l.trim().split(/\s+/)[1]).join(', '));
+  const origin = local ? `http://127.0.0.1:${ports[0]}` : `https://${TUNNEL[0]}`;
+  const webviews = local ? `http://localhost:${ports[1]}` : `https://${TUNNEL[1]}`;
 
-  const raw = (o, path, headers = {}) => new Promise((done) => { const u = new URL(o); request({ host: '127.0.0.1', port: u.port, path, headers }, (r) => { r.resume(); done(r.statusCode); }).on('error', () => done('refused')).end(); });
-  const codes = [await raw(origin, '/'), await raw(origin, '/', { host: 'evil.example' }), await raw(webviews, '/index.html', { host: 'evil.example' }), await raw(webviews, '/../product.json', { host: new URL(webviews).host })];
-  check('no token, or another name, gets nothing', codes[0] === 403 && codes[1] === 403 && codes[2] === 403 && codes[3] === 404, codes.join(', '));
-  const listening = execFileSync('netstat', ['-ano'], { encoding: 'utf8' }).split('\n').filter((l) => /LISTENING/.test(l) && [new URL(origin).port, new URL(webviews).port].some((p) => l.includes(`:${p} `)));
-  check('only this PC can reach it', listening.length === 2 && listening.every((l) => l.includes('127.0.0.1:')), listening.map((l) => l.trim().split(/\s+/)[1]).join(', '));
-
-  const debug = 9351;
-  chrome = spawn('C:/Program Files/Google/Chrome/Application/chrome.exe', ['--headless=new', `--remote-debugging-port=${debug}`, `--user-data-dir=${join(work, 'chrome')}`, '--no-first-run', '--disable-background-networking', '--window-size=1500,950', 'about:blank'], { stdio: 'ignore' });
+  const debug = await freePort();
+  chrome = spawn('C:/Program Files/Google/Chrome/Application/chrome.exe', ['--headless=new', `--remote-debugging-port=${debug}`, `--user-data-dir=${join(work, 'chrome')}`, '--no-first-run', '--disable-background-networking', '--window-size=1500,1250',
+    ...(front ? [`--host-resolver-rules=MAP ${LOADER}:443 127.0.0.1:${front.address().port},MAP *.trycloudflare.com:443 127.0.0.1:${front.address().port}`, '--ignore-certificate-errors'] : []), 'about:blank'], { stdio: 'ignore' });
   const page = await until(async () => (await (await fetch(`http://127.0.0.1:${debug}/json`)).json()).find((t) => t.type === 'page'));
   const ws = new WebSocket(page.webSocketDebuggerUrl);
   await new Promise((f) => { ws.onopen = f; });
@@ -56,13 +95,45 @@ try {
   await send('Page.enable');
   const run = async (expression, s) => (await send('Runtime.evaluate', { expression, returnByValue: true, awaitPromise: true }, s)).result.value;
   const shot = async (name) => writeFileSync(join(work, name), Buffer.from((await send('Page.captureScreenshot', { format: 'png' })).data, 'base64'));
-  await send('Page.navigate', { url });
-  const ready = await until(() => run(`!!document.querySelector('.monaco-workbench .activitybar .action-label')`), 45000);
-  check('the workbench opens in the browser', ready, `after ${((Date.now() - started) / 1000).toFixed(0)} s, at ${await run('location.href')}`);
-  await sleep(2000); // upstream never asks about trust by itself (its default): Restricted Mode, with a button in the status bar
+  const go = async (url) => { await send('Page.navigate', { url: 'about:blank' }); await send('Page.navigate', { url }); };
+  const said = () => run("document.getElementById('say')?.textContent + ' ' + document.getElementById('code')?.textContent");
+  const workbench = () => run("!!document.querySelector('.monaco-workbench .activitybar .action-label')");
+
+  if (local) {
+    tell({ t: 'local' });
+    await go((await until(() => heard.open)).url);
+  } else {
+    // As a player would: a code on the PC, the link in the browser, the same six digits on both, Deny, then Allow.
+    const code = async () => { delete heard.code; tell({ t: 'code' }); return (await until(() => heard.code, 5000)); };
+    const qr = await code();
+    check('the QR code', qr.rows.length >= 33 && qr.rows.every((r) => r.length === qr.rows.length) && qr.link.startsWith(`https://${LOADER}/#test-work-bench.`), `${qr.rows.length} squares wide, good for ${qr.seconds} s`);
+    await go(qr.link);
+    await until(() => heard.pending?.id, 8000);
+    const digits = heard.pending?.code;
+    const shown = await until(async () => (await said()).includes(digits) && said(), 5000);
+    check('the PC and the browser show the same six digits', !!shown, `${heard.pending?.name}: ${shown}`);
+    check('the one-time key is gone from the address bar', await run('location.href') === `https://${LOADER}/`, await run('location.href'));
+    await shot('r1-code.png');
+    tell({ t: 'decide', id: heard.pending.id, yes: false });
+    check('Deny', /Not connected/.test(await until(async () => /Not connected/.test(await said()) && said(), 6000)), await said());
+    await go(qr.link);
+    check('the same code again', /Not connected/.test(await until(async () => /Not connected/.test(await said()) && said(), 6000)), await said());
+    await go((await code()).link);
+    await until(() => heard.pending?.id, 8000);
+    tell({ t: 'decide', id: heard.pending.id, yes: true });
+  }
+  const ready = await until(workbench, 45000);
+  check('the workbench opens in the browser', ready, `after ${seconds()}, at ${await run('location.href')}`);
+  if (!local) {
+    const cookies = (await send('Network.getAllCookies')).cookies.find((c) => c.name === '__Host-edgekit');
+    check('the session is out of reach of any page', cookies?.httpOnly && cookies.secure && cookies.sameSite === 'Strict' && !/__Host/.test(await run('document.cookie')), JSON.stringify({ httpOnly: cookies?.httpOnly, secure: cookies?.secure, sameSite: cookies?.sameSite }));
+    check('the PC lists the device', heard.state.devices.length === 1 && heard.state.devices[0].connected, JSON.stringify(heard.state.devices.map((d) => [d.name, d.connected])));
+  }
+  await until(() => run("!!document.querySelector('.monaco-dialog-box')"), 6000); // EDGEkit asks the first time a folder opens
   const click = async (js) => { const p = JSON.parse(await run(`(() => { const e = ${js}; if (!e) return 'null'; const r = e.getBoundingClientRect(); return JSON.stringify({ x: r.x + r.width / 2, y: r.y + r.height / 2 }); })()`)); if (!p) return false; for (const type of ['mousePressed', 'mouseReleased']) await send('Input.dispatchMouseEvent', { type, x: p.x, y: p.y, button: 'left', clickCount: 1 }); return true; };
   const dialog = await run("document.querySelector('.monaco-dialog-box')?.innerText");
-  console.log(`at the start: ${dialog ? 'asked: ' + dialog.replace(/\\s+/g, ' ').slice(0, 160) : 'no trust question'}`);
+  check('a new folder: it asks whether to trust it', /trust the authors/i.test(dialog ?? ''), (dialog ?? 'no question').replace(/\s+/g, ' ').slice(0, 130));
+  await shot('r1-trust.png');
   if (dialog) await click("[...document.querySelectorAll('.monaco-dialog-box .monaco-button')].find((x) => /^Yes|Trust/.test(x.textContent.trim()))");
   else {
     await click("[...document.querySelectorAll('.statusbar-item a')].find((x) => /Restricted Mode/.test(x.textContent))");
@@ -90,22 +161,52 @@ try {
   await key('Enter', 13);
   const webview = await until(async () => {
     for (const s of sessions) {
-      const v = await run(`(() => { const d = document.getElementById('active-frame')?.contentDocument; return d?.body?.innerText?.trim() ? JSON.stringify({ origin: location.origin, cookies: document.cookie.length + d.cookie.length, text: d.body.innerText.replace(/\\s+/g, ' ').slice(0, 260) }) : null; })()`, s).catch(() => null);
+      const v = await run(`(() => { const d = document.getElementById('active-frame')?.contentDocument; return d?.body?.innerText?.trim() ? JSON.stringify({ origin: location.origin, cookies: document.cookie.length + d.cookie.length, text: d.body.innerText.replace(/\\s+/g, ' ').slice(0, 200) }) : null; })()`, s).catch(() => null);
       if (v && /EDGEDECK|loadout/i.test(v)) return JSON.parse(v);
     }
     return null;
   }, 25000);
   check("EDGEdeck's page, from the PC's second address", webview?.origin === webviews, webview ? JSON.stringify(webview) : `not shown; the palette had ${rows.slice(0, 4).join(' ; ')}`);
-  check("an extension's page cannot read the editor's key", webview?.cookies === 0 && /vscode-tkn/.test(await run('document.cookie')), `${webview?.cookies ?? '?'} characters of cookies in the page; the editor has its own`);
+  check("an extension's page cannot read the editor's key", webview?.cookies === 0, `${webview?.cookies ?? '?'} characters of cookies in the page`);
   await sleep(1000); await shot('r0-2.png');
-  const outside = [...hosts].filter(([h]) => !h.startsWith('127.0.0.1'));
-  check("no request to Microsoft's servers", !outside.some(([h]) => /vscode-cdn|microsoft|visualstudio|msecnd|azure/i.test(h)), `outside this PC: ${outside.map(([h, p]) => h + p).join(', ') || 'nothing'}`);
+  const ours = [new URL(origin).host, new URL(webviews).host, LOADER];
+  const outside = [...hosts].filter(([h]) => !ours.includes(h));
+  check("no request to Microsoft's servers", !outside.some(([h]) => /vscode-cdn|microsoft|visualstudio|msecnd|azure/i.test(h)), `other places asked: ${outside.map(([h, p]) => h + p).join(', ') || 'none'}`);
   const broken = errors.filter((x) => /Activating extension .* failed/.test(x));
   check('every extension starts', !broken.length, broken.join('; ') || 'no failure in the console');
   console.log(`console errors (${errors.length}): ${[...new Set(errors)].slice(0, 8).join('\n  ')}`);
-} catch (e) { check('the run', false, e.stack); } finally {
+
+  if (!local) {
+    const known = heard.state.devices[0].id;
+    tell({ t: 'disconnect', id: known });
+    check('Disconnect: the PC drops it at once', await until(() => !heard.state.devices[0].connected, 4000), JSON.stringify(heard.state.devices.map((d) => [d.name, d.connected])));
+    await sleep(500);
+    await go(`${origin}/`);
+    check('and the page is gone for it', /^Not found\.$/.test(await until(() => run('document.body?.innerText'), 5000)), await run('document.body?.innerText'));
+    delete heard.code; delete heard.pending; tell({ t: 'code' });
+    await go((await until(() => heard.code, 5000)).link);
+    check('a known device comes back without Allow', await until(workbench, 45000) && !heard.pending?.id, `pending: ${JSON.stringify(heard.pending ?? null)}`);
+    tell({ t: 'forget', id: known });
+    await until(() => !heard.state.devices.length, 4000);
+    delete heard.pending; delete heard.code; tell({ t: 'code' });
+    await go((await until(() => heard.code, 5000)).link);
+    check('a removed device has to be allowed again', await until(() => heard.pending?.id, 8000), `pending: ${heard.pending?.name}`);
+  }
+  // Every process below the agent, by id and start time, then which of them are still there.
+  const processes = () => JSON.parse(execFileSync('powershell', ['-NoProfile', '-Command', 'Get-CimInstance Win32_Process | Select-Object ProcessId,ParentProcessId,Name,@{n="Start";e={$_.CreationDate.Ticks}} | ConvertTo-Json -Compress'], { encoding: 'utf8', maxBuffer: 1 << 26 }));
+  const all = processes();
+  const below = new Set([agent.pid]);
+  for (let size = 0; size !== below.size;) { size = below.size; for (const p of all) if (below.has(p.ParentProcessId)) below.add(p.ProcessId); }
+  const mine = all.filter((p) => below.has(p.ProcessId));
+  tell({ t: 'off' });
+  await until(() => agent.exitCode !== null, 5000);
+  await sleep(3000);
+  const left = processes().filter((p) => mine.some((m) => m.ProcessId === p.ProcessId && m.Start === p.Start));
+  const open = execFileSync('netstat', ['-ano'], { encoding: 'utf8' }).split('\n').filter((l) => /LISTENING/.test(l) && ports.some((p) => l.includes(`:${p} `)));
+  check('Off: nothing is left running or listening', agent.exitCode === 0 && mine.length > 2 && !left.length && !open.length, `${mine.length} processes before (${[...new Set(mine.map((p) => p.Name))].join(', ')}), ${left.length} after${left.length ? `: ${left.map((p) => p.Name).join(', ')}` : ''}; ${open.length} ports open`);
+} catch (e) { check('the run', false, `${e.stack}\n${trouble.slice(-800)}`); } finally {
   chrome?.kill();
-  execFileSync('taskkill', ['/PID', String(host.pid), '/T', '/F'], { stdio: 'ignore' });
-  console.log(`${results.filter(Boolean).length} of ${results.length} passed`);
-  process.exit(0);
+  if (agent.exitCode === null) try { execFileSync('taskkill', ['/PID', String(agent.pid), '/T', '/F'], { stdio: 'ignore' }); } catch { /* it ended meanwhile */ }
+  console.log(`${results.filter(Boolean).length} of ${results.length} passed in ${seconds()}`);
+  process.exit(results.every(Boolean) ? 0 : 1);
 }
