@@ -13,7 +13,8 @@ let added = 0;
 for (const name of readdirSync(to)) {
   const manifest = join(to, name, 'package.json');
   if (!existsSync(manifest) || !JSON.parse(readFileSync(manifest, 'utf8')).browser || !existsSync(join(from, name))) continue;
-  cpSync(join(from, name), join(to, name), { recursive: true, force: false, errorOnExist: false });
+  // Not the source maps: 106 MB of them, for debugging only, and the server's own package leaves them out too.
+  cpSync(join(from, name), join(to, name), { recursive: true, force: false, errorOnExist: false, filter: (f) => !f.endsWith('.map') });
   added += 1;
 }
 if (!added) throw new Error(`No browser parts in ${from}.`);
