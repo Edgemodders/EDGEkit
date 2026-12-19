@@ -346,6 +346,27 @@ Each ends with a test, and the phases that let anything in from outside end with
 | **R4** | My PCs (S4), with EDGEmods | A paired device finds the PC from outside the home with no scan |
 | **R5** | The password and authenticator code (S5) | A device never paired gets in with the password and code, and the limits hold |
 
+### R0 as built
+
+On the `remote` branch, 2026-12-19. `tools/build.ps1 -Server` builds it, the Release workflow's "server" box runs that alone (build only), and `node remote/start.mjs <server folder>` starts it on this PC. About 106 MB zipped and 341 MB unpacked, so it goes inside the installer (today's download is 153 MB).
+
+| Part | File | As built |
+|---|---|---|
+| The server | upstream's `vscode-reh-web-win32-x64` | Every EDGEkit patch and pinned extension. A token of its own at each start, in a file, not on the command line. Listens on 127.0.0.1 only, telemetry off, its data in `~/.edgekit-server` |
+| The front | `remote/front.mjs` | What the browser talks to: passes the workbench on to the server and serves the webviews. Takes only requests that name it, and WebSockets only from the workbench. R1's gatekeeper and tunnel go in front |
+| The webviews | `remote/webviews.mjs` | From the PC, on an address with a name of its own |
+| The settings | `remote/settings.mjs` | 17 settings that say where things are (the game, EDGEdeck's library, REDbridge and the like), copied from the desktop EDGEkit at each start. No other setting and no key |
+
+| Found by building and testing it | What EDGEkit does |
+|---|---|
+| A browser shares cookies between the ports of one name, and the server's token is in a cookie a page can read: on 127.0.0.1 for both, an extension's webview could have taken it | The workbench is 127.0.0.1 and the webviews localhost; with tunnels, two host names. The test checks it |
+| Upstream's server build leaves out the browser parts of 19 of its own extensions, so TypeScript and JavaScript help failed to start | `tools/server-web-parts.mjs` adds them, and `check-server.mjs` fails without them |
+| Upstream starts light in a browser | REDnode HUD, as on the desktop |
+| The build translates TypeScript without checking it, so a type error in a patch passed | The workflow type-checks the workbench, for the app too. It found one: unreachable code in an onboarding edit, fixed |
+| A folder opens in Restricted Mode without asking (upstream's default, on the desktop too), and the EDGE tools stay off until it is trusted | Open: the owner's call whether EDGEkit asks |
+
+Tested by script (`tools/server-test.mjs`, a headless Chrome, scratch folders), 13 of 13: the name and theme, the folder, the nine EDGE tools, EDGEdeck's page on the copied library, no Copilot, every extension starting, no request to Microsoft's servers, nothing without the token. **Not tested yet:** the player's real library and game, REDcode with REDbridge, another browser than Chrome, and Claude Code in the browser.
+
 ### Remote control: decisions
 
 Decided by the owner on 2026-12-19 ("I agree with your recommendations").
@@ -353,7 +374,7 @@ Decided by the owner on 2026-12-19 ("I agree with your recommendations").
 | Decision | Decided |
 |---|---|
 | The tray | The agent, a program of its own, installed by EDGEkit's installer or alone, off until turned on (question 2) |
-| The server inside the installer, or downloaded on first use | Inside, as long as its size is reasonable: measured in R0, and back to the owner if it is large |
+| The server inside the installer, or downloaded on first use | Inside: 106 MB zipped, measured in R0 |
 | Shared or copied | Copied: the owner agreed to share if EDGEmobile did, and it asked for a copy (question 3) |
 | The webview origin | A second address, from the PC, never Microsoft's servers; the workbench's own origin only if that fails |
 | An authenticator code (TOTP) with the password | Required |
