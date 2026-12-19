@@ -75,6 +75,7 @@ if (unknown.length) console.log(`Not in upstream's product.json (check they are 
 const images = [
   [join(root, 'product', 'win32'), join(dirname(target), 'resources', 'win32')],
   [join(root, 'product', 'workbench'), join(dirname(target), 'src', 'vs', 'workbench', 'browser', 'media')],
+  [join(root, 'product', 'server'), join(dirname(target), 'resources', 'server')], // Remote control's browser tab and app icons
   [join(root, 'product', 'editor'), join(dirname(target), 'src', 'vs', 'workbench', 'browser', 'parts', 'editor', 'media')],
 ];
 // Upstream's logos elsewhere, each replaced with one of EDGEkit's: the Agents window's own mark and

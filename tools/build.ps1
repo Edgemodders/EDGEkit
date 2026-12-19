@@ -12,10 +12,14 @@
 .PARAMETER SkipFetch
   Reuse the Code - OSS checkout as it is (tools\checkout.ps1 says where it is).
 
+.PARAMETER Server
+  Builds only Remote control's server, with its browser workbench (vscode-reh-web-win32-x64 beside the
+  checkout; design, "Remote control", R0), instead of the app and its installer.
+
 .EXAMPLE
   .\tools\build.ps1
 #>
-param([switch] $SkipFetch)
+param([switch] $SkipFetch, [switch] $Server)
 
 $ErrorActionPreference = 'Stop'
 $root = Split-Path -Parent $PSScriptRoot
@@ -74,6 +78,11 @@ Push-Location $vscode
 try {
     npm ci
     if ($LASTEXITCODE) { throw 'npm ci failed in Code - OSS.' }
+    if ($Server) {
+        npm run gulp -- vscode-reh-web-win32-x64-min
+        if ($LASTEXITCODE) { throw 'The server build failed.' }
+        return
+    }
     # The minified Windows app, the update helper the installer ships in tools\, then the
     # per-user installer.
     npm run gulp -- vscode-win32-x64-min

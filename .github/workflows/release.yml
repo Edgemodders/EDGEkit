@@ -48,6 +48,10 @@ on:
         description: Update Nexus Mods (with Make a release) - upload the installer, its changelog and the page's description
         type: boolean
         default: false
+      server:
+        description: Build only Remote control's server, for testing (no app, no release)
+        type: boolean
+        default: false
 
 permissions:
   contents: write # the release, and the manifest commit
@@ -59,6 +63,7 @@ concurrency:
 
 jobs:
   build:
+    if: ${{ !inputs.server }}
     # VS 2022 and the Windows SDK, as on the dev PC (docs/dev-setup.md). The first run (2026-10-22) built in
     # 16 minutes and used 8.9 GB of D: (141 GB free); the runner had everything npm ci needs.
     runs-on: windows-2022
@@ -189,3 +194,40 @@ jobs:
           node tools/nexus-zip.mjs
           if ($LASTEXITCODE) { exit 1 }
           node "$env:RUNNER_TEMP/EDGErepo/tools/nexus/nexus.mjs" release --version $version --zip "build/release/EDGEkit-$version.zip" --notes "$env:RUNNER_TEMP/nexus-notes.txt"
+
+  # Remote control's server with its browser workbench (design, "Remote control", R0): build only, for testing.
+  server:
+    if: ${{ inputs.server && !inputs.release }}
+    runs-on: windows-2022
+    timeout-minutes: 240
+    defaults:
+      run:
+        shell: pwsh
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Fetch Code - OSS
+        run: .\tools\fetch-vscode.ps1
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: build/vscode/.nvmrc
+
+      - name: Build the server
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: .\tools\build.ps1 -SkipFetch -Server
+
+      - name: Check the server
+        run: node tools/check-server.mjs
+
+      - name: Pack it
+        run: tar.exe -a -c -f edgekit-server.zip -C build vscode-reh-web-win32-x64
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: edgekit-server
+          path: edgekit-server.zip
+          compression-level: 0
+          if-no-files-found: error
+          retention-days: 30

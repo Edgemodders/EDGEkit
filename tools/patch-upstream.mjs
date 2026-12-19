@@ -591,6 +591,39 @@ const edits = [
     from: '\t\tif (isWindows && !environmentMainService.isPortable) {\n',
     to: "\t\tif (isWindows && !environmentMainService.isPortable && !process.env['EDGEKIT_NO_URL_HANDLER']) { // EDGEkit: not in test runs\n",
   },
+  // Remote control (design, "Remote control"): the server with its browser workbench (vscode-reh-web-win32-x64).
+  {
+    // As for the app: the native modules and helper programs keep the details and signatures their makers gave them.
+    name: 'Server: dependencies keep their own file details',
+    file: 'build/gulpfile.reh.ts',
+    from: "\treturn async () => {\n\t\tconst deps = (await Promise.all([\n\t\t\tpromisify(glob)('**/*.node', { cwd }),",
+    to: "\treturn async () => {\n\t\tif (/* EDGEkit: dependencies keep their own file details */ true) { return; }\n\t\tconst deps = (await Promise.all([\n\t\t\tpromisify(glob)('**/*.node', { cwd }),",
+  },
+  {
+    // Upstream's browser workbench loads every webview (EDGEdeck's page, EDGEmat, the tours) from Microsoft's
+    // CDN, at the app's commit, where EDGEkit's are not. EDGEkit's front (remote/front.mjs) serves them from the
+    // PC on an origin of their own, and names it in this header, which it never passes on from outside. Without
+    // the header the webviews stay empty (.invalid is a name that never resolves): never the CDN.
+    name: 'Server: the webviews come from the PC (the origin)',
+    file: 'src/vs/server/node/webClientServer.ts',
+    from: "\t\tconst staticRoute = posix.join(basePath, this._productPath, STATIC_PATH);\n",
+    to: "\t\t// EDGEkit: where the webviews' page is served (remote/front.mjs), never Microsoft's CDN.\n" +
+      "\t\tconst givenWebviewOrigin = getFirstHeader('x-edgekit-webview-origin');\n" +
+      "\t\tconst webviewOrigin = givenWebviewOrigin && /^https?:\\/\\/[a-z0-9.-]+(:\\d+)?$/.test(givenWebviewOrigin) ? givenWebviewOrigin : 'https://webviews.invalid';\n\n" +
+      "\t\tconst staticRoute = posix.join(basePath, this._productPath, STATIC_PATH);\n",
+  },
+  {
+    name: 'Server: the webviews come from the PC (the workbench)',
+    file: 'src/vs/server/node/webClientServer.ts',
+    from: "\t\t\tserverBasePath: basePath,\n",
+    to: "\t\t\tserverBasePath: basePath,\n\t\t\twebviewEndpoint: webviewOrigin, // EDGEkit\n",
+  },
+  {
+    name: 'Server: the webviews come from the PC (the page may frame them)',
+    file: 'src/vs/server/node/webClientServer.ts',
+    from: "createWorkbenchContentSecurityPolicy(scriptNonce, WORKBENCH_NLS_BASE_URL, remoteAuthority, useTestResolver);",
+    to: "createWorkbenchContentSecurityPolicy(scriptNonce, WORKBENCH_NLS_BASE_URL, remoteAuthority, useTestResolver).replace('https://*.vscode-cdn.net', webviewOrigin); // EDGEkit",
+  },
 ];
 
 for (const { name, file, dir, match, all, from, to } of edits) {

@@ -14,6 +14,7 @@ import { timeout } from '../../../../base/common/async.js';
 import { Event } from '../../../../base/common/event.js';
 import { parse, ParseError } from '../../../../base/common/json.js';
 import { Disposable } from '../../../../base/common/lifecycle.js';
+import { isWeb } from '../../../../base/common/platform.js';
 import { env } from '../../../../base/common/process.js';
 import { joinPath } from '../../../../base/common/resources.js';
 import { isObject } from '../../../../base/common/types.js';
@@ -66,6 +67,9 @@ class EdgekitFirstRunContribution extends Disposable implements IWorkbenchContri
 		@IOnboardingService private readonly onboardingService: IOnboardingService,
 	) {
 		super();
+		if (isWeb) {
+			return; // Remote control, in a browser: the desktop EDGEkit did this already.
+		}
 		const product = productService as { edgekitFirstRunExtensions?: string[]; edgekitClaudePlugin?: ClaudePlugin };
 		this.start(product.edgekitFirstRunExtensions ?? [], product.edgekitClaudePlugin);
 	}
