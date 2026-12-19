@@ -584,6 +584,15 @@ const edits = [
       '\tz-index: 2540; /* EDGEkit: under notification toasts (2545), quick input (2550) and dialogs (2575) */\n',
   },
   {
+    // Upstream opens a new folder in Restricted Mode without asking, with only a button in the status bar, and
+    // the EDGE tools stay off until it is pressed: a new modder would think they are missing (found in Remote
+    // control's test, 2026-12-19; the owner's yes the same day). Asked once for each folder.
+    name: 'A new folder: ask whether to trust it',
+    file: 'src/vs/workbench/contrib/workspace/browser/workspace.contribution.ts',
+    from: "[WORKSPACE_TRUST_STARTUP_PROMPT]: {\n\t\t\t\ttype: 'string',\n\t\t\t\tdefault: 'never',",
+    to: "[WORKSPACE_TRUST_STARTUP_PROMPT]: {\n\t\t\t\ttype: 'string',\n\t\t\t\tdefault: 'once', // EDGEkit",
+  },
+  {
     // For test runs (the owner, 2026-12-18): every start of an installed build registers its own exe as the
     // edgekit:// handler on Windows, so a copy of the app folder took the links from the installed EDGEkit
     // (EDGEweb's trial runs, 2026-12-17). EDGEKIT_NO_URL_HANDLER set to anything leaves the handler alone.

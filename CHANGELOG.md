@@ -6,6 +6,10 @@ How it is kept (the Edgemodders changelog convention, EDGEkit #4): a section per
 
 ## Unreleased
 
+**Changed**
+
+- The first time you open a folder, EDGEkit asks whether you trust its authors. Before, it opened the folder in Restricted Mode without a word, which keeps the EDGE tools off until you press a button in the status bar.
+
 **Other**
 
 - For test runs only: two environment variables, `EDGEKIT_NO_URL_HANDLER` and `EDGEKIT_NO_FIRST_RUN`, keep EDGEkit from taking `edgekit://` links and from its first-start installs ([dev setup](docs/dev-setup.md), "Test runs"). Nothing changes when they are not set.
