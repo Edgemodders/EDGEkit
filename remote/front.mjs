@@ -1,5 +1,8 @@
 // What a browser talks to: the workbench's address, passed on to the server, and the webviews' own address
-// (webviews.mjs). Both listen on 127.0.0.1 only. The gatekeeper and the tunnel (R1) come in front of this.
+// (webviews.mjs). Both listen on 127.0.0.1 only, and have different names, 127.0.0.1 and localhost: a browser shares
+// cookies between the ports of one name, and the server's key is in a cookie a page can read, so under one name an
+// extension's page could have taken it (found in R0's test, 2026-12-19). Two tunnel addresses have two names too.
+// The gatekeeper and the tunnel (R1) come in front of this.
 import { createServer, request } from 'node:http';
 import { connect } from 'node:net';
 import { serveWebview } from './webviews.mjs';
@@ -50,7 +53,7 @@ export async function startFront({ server, serverPort, port = 0, webviewPort = 0
     if (!named(req, webviewOrigin)) return void res.writeHead(403).end();
     serveWebview(server, workbenchOrigin, req, res);
   }, webviewPort);
-  webviewOrigin = `http://127.0.0.1:${webviews.address().port}`;
+  webviewOrigin = `http://localhost:${webviews.address().port}`;
 
   return { workbenchOrigin, webviewOrigin, stop: () => { for (const s of [front, webviews]) { s.close(); s.closeAllConnections(); } } };
 }

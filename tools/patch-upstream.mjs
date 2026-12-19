@@ -58,7 +58,7 @@ const edits = [
     name: 'Default theme: REDnode HUD',
     file: 'src/vs/workbench/services/themes/common/themeConfiguration.ts',
     from: 'default: isWeb ? ThemeSettingDefaults.COLOR_THEME_LIGHT : ThemeSettingDefaults.COLOR_THEME_DARK,',
-    to: "default: isWeb ? ThemeSettingDefaults.COLOR_THEME_LIGHT : 'REDnode HUD',",
+    to: "default: 'REDnode HUD',", // in a browser too (Remote control); upstream starts light there
   },
   {
     name: 'Default dark theme: REDnode HUD',
@@ -590,6 +590,13 @@ const edits = [
     file: 'src/vs/platform/url/electron-main/electronUrlListener.ts',
     from: '\t\tif (isWindows && !environmentMainService.isPortable) {\n',
     to: "\t\tif (isWindows && !environmentMainService.isPortable && !process.env['EDGEKIT_NO_URL_HANDLER']) { // EDGEkit: not in test runs\n",
+  },
+  {
+    // The colours shown until the theme loads: upstream's are light in a browser.
+    name: 'Server: dark until the theme loads',
+    file: 'src/vs/workbench/services/themes/browser/workbenchThemeService.ts',
+    from: '(isWeb ? ColorScheme.LIGHT : ColorScheme.DARK)',
+    to: '(isWeb ? ColorScheme.DARK : ColorScheme.DARK)',
   },
   // Remote control (design, "Remote control"): the server with its browser workbench (vscode-reh-web-win32-x64).
   {

@@ -123,6 +123,11 @@ jobs:
           GITHUB_TOKEN: ${{ github.token }}
         run: .\tools\build.ps1 -SkipFetch
 
+      # The build translates TypeScript without checking it; this checks the workbench with EDGEkit's patches in.
+      - name: Type-check the editor
+        working-directory: build/vscode
+        run: npm run typecheck-client
+
       - name: Check the build
         run: node tools/check-build.mjs
 
@@ -217,6 +222,11 @@ jobs:
         env:
           GITHUB_TOKEN: ${{ github.token }}
         run: .\tools\build.ps1 -SkipFetch -Server
+
+      # The build translates TypeScript without checking it; this checks the workbench with EDGEkit's patches in.
+      - name: Type-check the editor
+        working-directory: build/vscode
+        run: npm run typecheck-client
 
       - name: Check the server
         run: node tools/check-server.mjs
