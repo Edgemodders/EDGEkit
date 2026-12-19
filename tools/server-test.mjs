@@ -99,7 +99,7 @@ try {
   const said = () => run("document.getElementById('say')?.textContent + ' ' + document.getElementById('code')?.textContent");
   const click = async (js) => { const p = JSON.parse(await run(`(() => { const e = ${js}; if (!e) return 'null'; const r = e.getBoundingClientRect(); return JSON.stringify({ x: r.x + r.width / 2, y: r.y + r.height / 2 }); })()`)); if (!p) return false; for (const type of ['mousePressed', 'mouseReleased']) await send('Input.dispatchMouseEvent', { type, x: p.x, y: p.y, button: 'left', clickCount: 1 }); return true; };
   // The connecting page waits for a real click.
-  const connect = async (link, look) => { await go(link); await until(() => run("document.getElementById('go')?.hidden === false"), 5000); if (look) { await sleep(700); check('the connecting page does nothing until it is clicked', !heard.pending?.id && /Connect this device/.test(await said()), await said()); await shot('r1-connect.png'); } await click("document.getElementById('go')"); };
+  const connect = async (link, look) => { await go(link); await until(() => run("document.getElementById('go')?.hidden === false && !document.getElementById('go').disabled"), 5000); if (look) { await sleep(700); check('the connecting page does nothing until it is clicked', !heard.pending?.id && /Connect this device/.test(await said()), await said()); await shot('r1-connect.png'); } await click("document.getElementById('go')"); };
   const workbench = () => run("!!document.querySelector('.monaco-workbench .activitybar .action-label')");
 
   if (local) {

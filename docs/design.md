@@ -393,7 +393,7 @@ A link (`edgekit-remote://`) only opens the window. It never turns anything on a
 
 | Test, all on the dev PC | Result, 2026-12-19 |
 |---|---|
-| `tools/gate-test.mjs`: who must not get in, and what the review found (also in the workflow) | 65 of 65 |
+| `tools/gate-test.mjs`: who must not get in, and what the review found (also in the workflow) | 67 of 67 |
 | `tools/server-test.mjs`: the whole path in a headless Chrome, with a self-signed stand-in for Cloudflare and `remote.edgemodders.ai` | 26 of 26 |
 | `tools/server-test.mjs ... local`: opened on the PC, no tunnel | 14 of 14 |
 | `tools/tray-test.mjs`: the tray program's real buttons, on a hidden desktop; the QR code is read back from the picture | 17 of 17 |
@@ -411,7 +411,16 @@ A link (`edgekit-remote://`) only opens the window. It never turns anything on a
 | A stranger could fill the list of challenges, so nobody could connect | A challenge proves itself, and there is no list |
 | A device that only read files was never announced or listed | Every sign-in gives a notice and is listed, this PC's browser too |
 | A link could have set the tray program's test options | Only a test build has them. The released one reads no argument |
+| A link clicked inside the editor could make the PC contact a stranger's network share, as a file, a folder, a workspace or a payload | No link may carry one. A folder on a share still opens from inside the editor |
 | Smaller ones: a device list that cannot be saved, downloads that outlived Disconnect, answers that never ended, odd codes and long names, files on network shares, the player's own `cloudflared` settings | Fixed |
+
+Checked again the same day by the same reviewer, against the fixed code: 11 of the 14 confirmed closed; what was left of the shares and of holding requests open, and three small new ones, were fixed after that and have checks of their own, not seen by the reviewer. Known and left as they are:
+
+| Left | Why |
+|---|---|
+| Through a tunnel, every tool's page shares one origin | A quick tunnel has no subdomains. A tunnel with a wildcard address of its own would remove it |
+| Someone who knows the tunnel's address can crowd it with requests | A quick tunnel carries a limited number at once. Off and on gives a new address |
+| On this PC, a page of an extension that works together with another program there could get the session | The page must be told which address frames it |
 
 **Not done yet:** a real tunnel and the `cloudflared` download; the connecting page on its address; a phone or another PC; other browsers; the tray icon itself and its notices seen by a person (the hidden desktop has no taskbar); the link scheme's registration; its install by EDGEkit's installer; sign-ins that come back from another site (the session cookie does not go with them; GitHub's one-time code does not need it); the commands in the Command Palette; the PC asleep or offline.
 

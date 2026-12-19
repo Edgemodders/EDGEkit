@@ -42,8 +42,9 @@ async function start() {
   if (top !== self) return say('Open this page by itself to connect.');
   say('Connect this device to your PC?');
   const button = document.getElementById('go');
+  button.disabled = true;
   button.hidden = false;
-  button.focus();
+  setTimeout(() => { button.disabled = false; }, 1200); // not pressed by a key or click meant for the page before
   await new Promise((clicked) => button.addEventListener('click', (e) => { if (e.isTrusted) clicked(); }));
   button.hidden = true;
   say('Connecting to your PC...');

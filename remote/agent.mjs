@@ -55,12 +55,10 @@ const now = (s, t) => { status = s; text = t; changed(); };
 function stop(why) {
   if (stopping) return;
   stopping = true;
-  devices.close();
-  gate?.stop();
-  for (const t of tunnels) t.stop();
-  running?.stop();
-  now('off', why ?? 'Off');
-  setTimeout(() => process.exit(0), 200);
+  setTimeout(() => process.exit(0), 200); // first: whatever fails below, it ends
+  for (const step of [() => devices.close(), () => gate?.stop(), ...tunnels.map((t) => () => t.stop()), () => running?.stop(), () => now('off', why ?? 'Off')]) {
+    try { step(); } catch (err) { try { log(err.message); } catch { /* the tray is gone */ } }
+  }
 }
 
 async function openTunnels() {

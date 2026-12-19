@@ -26,8 +26,9 @@ const TICKET_MS = 30_000;
 const CHALLENGE_MS = 60_000;
 const POLL_MS = 20_000;
 const MAX_BODY = 4096;
+const BODY_MS = 5000;
 // A stranger cannot hold a request open for long: a tunnel carries a limited number at once.
-const TIMES = { headersTimeout: 10_000, requestTimeout: 30_000, connectionsCheckingInterval: 5000 };
+const TIMES = { headersTimeout: 5000, requestTimeout: 30_000, connectionsCheckingInterval: 2000 };
 // Headers only the gate may set, as the server trusts them, and those that are between two neighbours only.
 const OURS = /^(x-(edgekit|forwarded|original)-.*|forwarded|cf-.*|cookie)$/i;
 const HOP = /^(connection|keep-alive|proxy-.*|te|trailer|upgrade)$/i;
@@ -48,8 +49,20 @@ const random = () => randomBytes(32).toString('base64url');
 const sleep = (ms) => new Promise((f) => setTimeout(f, ms));
 const cookies = (req) => (req.headers.cookie ?? '').split(/;\s*/).filter(Boolean);
 const localName = () => `e${randomBytes(12).toString('hex')}.localhost`;
-// A path on a network share makes Windows sign in to that server: the editor never needs one from a link.
-const toShare = (url) => new URLSearchParams(url.split('?').slice(1).join('?')).getAll('path').some((p) => p.includes('\\') || p.startsWith('//'));
+// A path on a network share makes Windows sign in to that server, so no link may carry one: not as a file (path), a
+// folder, a workspace, or inside the payload, where the editor decodes the addresses once more. A folder on a share can
+// still be opened from inside the editor.
+const isShare = (v) => /\\|^\/\/|:\/\/[^/"]*\/\//.test(v);
+const toShare = (url) => [...new URLSearchParams(url.split('?').slice(1).join('?')).values()].some((v) => {
+  for (let i = 0; i < 4; i++) {
+    if (isShare(v)) return true;
+    let next;
+    try { next = decodeURIComponent(v); } catch { return false; }
+    if (next === v) return false;
+    v = next;
+  }
+  return true; // encoded again and again: nothing of ours
+});
 
 /** Listens on 127.0.0.1 and ::1, the same port. Fails when another program has either. */
 async function listen(handler, upgrade, port) {
@@ -139,7 +152,8 @@ export async function startGate({ server, serverPort, serverToken, devices, load
     if (!/^application\/json\b/.test(req.headers['content-type'] ?? '')) return null;
     let size = 0;
     const parts = [];
-    for await (const c of req) { size += c.length; if (size > MAX_BODY) return null; parts.push(c); }
+    const late = setTimeout(() => req.destroy(), BODY_MS);
+    try { for await (const c of req) { size += c.length; if (size > MAX_BODY) return null; parts.push(c); } } catch { return null; } finally { clearTimeout(late); }
     try { const v = JSON.parse(Buffer.concat(parts).toString('utf8')); return v && typeof v === 'object' ? v : null; } catch { return null; }
   }
 
@@ -236,6 +250,9 @@ export async function startGate({ server, serverPort, serverToken, devices, load
 
   function onUpgrade(req, socket, head) {
     socket.on('error', () => socket.destroy());
+    try { upgrade(req, socket, head); } catch (err) { log(`Gate: ${err.message}`); socket.destroy(); }
+  }
+  function upgrade(req, socket, head) {
     const place = placeOf(req, 'workbench');
     const session = place && req.headers.origin === place.workbench ? sessionOf(req, place) : null;
     if (!session) return void socket.end('HTTP/1.1 403 Forbidden\r\nContent-Length: 0\r\nConnection: close\r\n\r\n');
