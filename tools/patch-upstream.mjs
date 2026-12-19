@@ -529,9 +529,10 @@ const edits = [
     // sign-in and the personalize step; the AI preference step is not in ONBOARDING_STEPS), so it shows anyway.
     name: 'The onboarding shows with AI features hidden',
     file: 'src/vs/workbench/contrib/welcomeGettingStarted/browser/startupPage.ts',
-    // The check stays, turned off, so the service it reads is still used (the build rejects an unused one).
-    from: '\t\tif (this.chatEntitlementService.sentiment.hidden) {',
-    to: '\t\tif (/* EDGEkit: its onboarding has no AI step */ false && this.chatEntitlementService.sentiment.hidden) {',
+    // The service it read is still named, as the type-check rejects an unused one; a check turned off with
+    // "false &&" left unreachable code, which it rejects too (2026-12-19).
+    from: '\t\tif (this.chatEntitlementService.sentiment.hidden) {\n\t\t\treturn; // AI features are hidden, do not show AI-focused onboarding\n\t\t}\n',
+    to: '\t\tvoid this.chatEntitlementService; // EDGEkit: its onboarding has no AI step, so it shows with AI features hidden\n',
   },
   {
     name: 'Updates: only a newer version is an update (import)',
