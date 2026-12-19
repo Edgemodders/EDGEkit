@@ -1,0 +1,411 @@
+// EDGEkit Remote's tray program (design, "Remote control", "R1 as built"): the player's side of Remote control.
+// It turns the agent (agent.mjs) on and off, shows the QR code, and asks Allow or Deny. Off means nothing runs.
+//
+// C# 5 on .NET Framework 4.8, which Windows 10 and 11 have: tools/build-tray.mjs compiles it with Windows' own csc.exe.
+// Beside EDGEkitRemote.exe: agent.mjs and its files, and server\ (the editor's server, with the node.exe that runs both).
+//   EDGEkitRemote.exe [a link of ours]     opens the window. A link can do only that: never turn it on, never allow.
+//   --server <folder> --agent-args "<...>" for tests
+using System;
+using System.Collections.Generic;
+using System.Diagnostics;
+using System.Drawing;
+using System.IO;
+using System.Linq;
+using System.Reflection;
+using System.Runtime.InteropServices;
+using System.Security.Principal;
+using System.Text;
+using System.Threading;
+using System.Web.Script.Serialization;
+using System.Windows.Forms;
+
+[assembly: AssemblyTitle("EDGEkit Remote")]
+[assembly: AssemblyProduct("EDGEkit Remote")]
+[assembly: AssemblyCompany("Edgemodders")]
+[assembly: AssemblyCopyright("MIT License")]
+
+static class Program
+{
+	[STAThread]
+	static void Main(string[] args)
+	{
+		bool first;
+		using (var one = new Mutex(true, "Local\\EDGEkitRemote", out first))
+		using (var show = new EventWaitHandle(false, EventResetMode.AutoReset, "Local\\EDGEkitRemoteShow"))
+		{
+			if (!first) { show.Set(); return; } // the running one opens its window
+			Application.EnableVisualStyles();
+			Application.SetCompatibleTextRenderingDefault(false);
+			var main = new MainWindow(args);
+			ThreadPool.RegisterWaitForSingleObject(show, delegate { main.BeginInvoke((Action)main.ShowUp); }, null, -1, false);
+			main.ShowUp();
+			Application.Run();
+			GC.KeepAlive(one);
+		}
+	}
+}
+
+static class Look
+{
+	public static readonly Color Back = Color.FromArgb(8, 9, 13), Panel = Color.FromArgb(20, 23, 31), Text = Color.FromArgb(232, 234, 240),
+		Dim = Color.FromArgb(160, 166, 180), Yellow = Color.FromArgb(252, 238, 10), Cyan = Color.FromArgb(0, 240, 255), Red = Color.FromArgb(255, 92, 108);
+	static readonly float scale = ScreenScale();
+	static float ScreenScale() { using (var g = Graphics.FromHwnd(IntPtr.Zero)) return g.DpiX / 96f; }
+	/// <summary>A size for this screen's scale. Windows scales the fonts by itself; the rest is ours to do.</summary>
+	public static int Px(int n) { return (int)Math.Round(n * scale); }
+	public static Padding Pad(int left, int top, int right, int bottom) { return new Padding(Px(left), Px(top), Px(right), Px(bottom)); }
+	public static int Wide { get { return Px(400); } }
+
+	public static Label Label(string text, float size, Color color, bool bold = false)
+	{
+		return new Label { Text = text, AutoSize = true, MaximumSize = new Size(Wide, 0), ForeColor = color, Font = new Font("Segoe UI", size, bold ? FontStyle.Bold : FontStyle.Regular), Margin = Pad(0, 0, 0, 8), Padding = new Padding(0), UseMnemonic = false };
+	}
+
+	public static Button Button(string text, Color color, EventHandler click)
+	{
+		var b = new Button { Text = text, AutoSize = true, AutoSizeMode = AutoSizeMode.GrowAndShrink, FlatStyle = FlatStyle.Flat, ForeColor = color, BackColor = Panel, Font = new Font("Segoe UI", 10f), Padding = Pad(10, 4, 10, 4), Margin = Pad(0, 0, 8, 8), UseMnemonic = false };
+		b.FlatAppearance.BorderColor = color;
+		b.Click += click;
+		return b;
+	}
+
+	public static FlowLayoutPanel Stack(FlowDirection direction)
+	{
+		return new FlowLayoutPanel { FlowDirection = direction, AutoSize = true, AutoSizeMode = AutoSizeMode.GrowAndShrink, WrapContents = false, Margin = new Padding(0) };
+	}
+
+	public static void Window(Form f, string title)
+	{
+		f.Text = title;
+		f.BackColor = Back;
+		f.AutoScaleMode = AutoScaleMode.None;
+		f.AutoSize = true;
+		f.AutoSizeMode = AutoSizeMode.GrowAndShrink;
+		f.FormBorderStyle = FormBorderStyle.FixedSingle;
+		f.MaximizeBox = false;
+		f.StartPosition = FormStartPosition.CenterScreen;
+		f.Icon = Icon.ExtractAssociatedIcon(Application.ExecutablePath);
+	}
+}
+
+/// <summary>The agent as a child process, in a job that ends it and all it started when this program ends, however it ends.</summary>
+sealed class Agent
+{
+	readonly Process process;
+	readonly IntPtr job;
+	readonly JavaScriptSerializer json = new JavaScriptSerializer();
+
+	public Agent(string server, string agentFile, string more, Action<Dictionary<string, object>> heard, Action ended)
+	{
+		job = CreateJobObject(IntPtr.Zero, null);
+		var limits = new Limits { Flags = 0x2000 }; // kill on close
+		if (job == IntPtr.Zero || !SetInformationJobObject(job, 9, ref limits, Marshal.SizeOf(typeof(Limits)))) throw new InvalidOperationException("Windows did not give a job object.");
+		process = new Process
+		{
+			StartInfo = new ProcessStartInfo(Path.Combine(server, "node.exe"), "\"" + agentFile + "\" \"" + server + "\" " + more)
+			{
+				UseShellExecute = false, CreateNoWindow = true, RedirectStandardInput = true, RedirectStandardOutput = true, RedirectStandardError = true,
+				StandardOutputEncoding = Encoding.UTF8, StandardErrorEncoding = Encoding.UTF8, WorkingDirectory = Path.GetDirectoryName(agentFile),
+			},
+			EnableRaisingEvents = true,
+		};
+		process.OutputDataReceived += delegate(object s, DataReceivedEventArgs e)
+		{
+			if (string.IsNullOrEmpty(e.Data)) return;
+			Dictionary<string, object> m;
+			try { m = json.Deserialize<Dictionary<string, object>>(e.Data); } catch (Exception) { return; }
+			heard(m);
+		};
+		process.ErrorDataReceived += delegate { };
+		process.Exited += delegate { ended(); };
+		process.Start();
+		if (!AssignProcessToJobObject(job, process.Handle)) { process.Kill(); throw new InvalidOperationException("Windows did not take the agent into its job."); }
+		process.BeginOutputReadLine();
+		process.BeginErrorReadLine();
+	}
+
+	public void Tell(object message)
+	{
+		try { process.StandardInput.WriteLine(json.Serialize(message)); process.StandardInput.Flush(); } catch (IOException) { } catch (InvalidOperationException) { }
+	}
+
+	/// <summary>Asks it to stop, then makes sure.</summary>
+	public void Stop()
+	{
+		Tell(new { t = "off" });
+		try { process.WaitForExit(2000); } catch (InvalidOperationException) { }
+		CloseHandle(job);
+	}
+
+	[StructLayout(LayoutKind.Sequential)]
+	struct Limits // JOBOBJECT_EXTENDED_LIMIT_INFORMATION
+	{
+		public long ProcessTime, JobTime; public uint Flags; public UIntPtr MinSet, MaxSet; public uint Active; public UIntPtr Affinity; public uint Priority, Scheduling;
+		public ulong ReadOps, WriteOps, OtherOps, ReadBytes, WriteBytes, OtherBytes; public UIntPtr ProcessMemory, JobMemory, PeakProcess, PeakJob;
+	}
+	[DllImport("kernel32.dll", CharSet = CharSet.Unicode)] static extern IntPtr CreateJobObject(IntPtr security, string name);
+	[DllImport("kernel32.dll")] static extern bool SetInformationJobObject(IntPtr job, int kind, ref Limits limits, int size);
+	[DllImport("kernel32.dll")] static extern bool AssignProcessToJobObject(IntPtr job, IntPtr process);
+	[DllImport("kernel32.dll")] static extern bool CloseHandle(IntPtr handle);
+}
+
+sealed class QrView : Control
+{
+	string[] rows;
+	public QrView() { SetStyle(ControlStyles.AllPaintingInWmPaint | ControlStyles.UserPaint | ControlStyles.OptimizedDoubleBuffer, true); Size = new Size(Look.Px(260), Look.Px(260)); Margin = Look.Pad(0, 4, 0, 8); BackColor = Color.White; Text = AccessibleName = "QR code"; }
+	public string[] Rows { set { rows = value; Invalidate(); } }
+	protected override void OnPaint(PaintEventArgs e)
+	{
+		e.Graphics.Clear(Color.White);
+		if (rows == null) return;
+		int n = rows.Length + 8, size = Math.Max(1, Width / n), from = (Width - size * rows.Length) / 2; // a white edge of four squares
+		for (int r = 0; r < rows.Length; r++) for (int c = 0; c < rows.Length; c++) if (rows[r][c] == '1') e.Graphics.FillRectangle(Brushes.Black, from + c * size, from + r * size, size, size);
+	}
+}
+
+/// <summary>Allow or Deny, for one device. Deny has the focus, closing it denies, and Allow waits a moment, so a key pressed for something else cannot allow.</summary>
+sealed class AskWindow : Form
+{
+	bool answered;
+	public AskWindow(string name, string code, Action<bool> answer)
+	{
+		Look.Window(this, "EDGEkit Remote: a new device");
+		TopMost = true;
+		MinimizeBox = false;
+		var all = Look.Stack(FlowDirection.TopDown);
+		all.Padding = Look.Pad(22, 18, 22, 14);
+		all.Controls.Add(Look.Label("A new device wants to control this PC", 13f, Look.Yellow, true));
+		all.Controls.Add(Look.Label(name, 11f, Look.Text));
+		all.Controls.Add(Look.Label(code, 30f, Look.Cyan, true));
+		all.Controls.Add(Look.Label("Allow it only if the device in your hands shows this same number. It will be able to do anything you can do on this PC, until you remove it.", 10f, Look.Text));
+		Action<bool> done = delegate(bool yes) { if (answered) return; answered = true; answer(yes); Close(); };
+		var row = Look.Stack(FlowDirection.LeftToRight);
+		var deny = Look.Button("Deny", Look.Text, delegate { done(false); });
+		var allow = Look.Button("Allow", Look.Yellow, delegate { done(true); });
+		allow.Enabled = false;
+		allow.BackColor = Look.Dim; // readable while it waits
+		var wait = new System.Windows.Forms.Timer { Interval = 1500 };
+		wait.Tick += delegate { wait.Dispose(); if (IsDisposed) return; allow.Enabled = true; allow.BackColor = Look.Panel; };
+		Shown += delegate { deny.Focus(); Activate(); wait.Start(); };
+		row.Controls.Add(deny);
+		row.Controls.Add(allow);
+		all.Controls.Add(row);
+		Controls.Add(all);
+		CancelButton = deny;
+		FormClosed += delegate { wait.Dispose(); if (!answered) { answered = true; answer(false); } };
+	}
+	/// <summary>The time ran out, or the agent stopped: nothing left to answer.</summary>
+	public void Withdraw() { answered = true; Close(); }
+}
+
+sealed class MainWindow : Form
+{
+	readonly string server, agentFile, more;
+	readonly NotifyIcon tray;
+	readonly Label status = Look.Label("Off", 11f, Look.Text);
+	readonly Label about = Look.Label("Use EDGEkit on this PC from another device's browser.\n\nWhile it is on, a device you allow can do anything you can do on this PC, so allow only your own. Each new device needs the code shown here and your Allow.\n\nThe first time, it gets Cloudflare's tunnel program (cloudflared, 53 MB) from Cloudflare's GitHub page. What you see and type passes through Cloudflare, which could read it.", 9.5f, Look.Dim);
+	readonly Button power, connect, local, copy;
+	string link;
+	readonly FlowLayoutPanel code = Look.Stack(FlowDirection.TopDown); // the QR code, its text and its button
+	readonly QrView qr = new QrView();
+	readonly Label qrText = Look.Label("", 10f, Look.Text);
+	readonly FlowLayoutPanel devices = Look.Stack(FlowDirection.TopDown);
+	readonly FlowLayoutPanel buttons = Look.Stack(FlowDirection.LeftToRight);
+	readonly System.Windows.Forms.Timer countdown = new System.Windows.Forms.Timer { Interval = 500 };
+	DateTime codeEnds;
+	Agent agent;
+	int run; // which agent a message came from: an old one's last words are not this one's
+	string state = "off";
+	AskWindow ask;
+	string askId;
+	HashSet<string> connected = new HashSet<string>();
+
+	public MainWindow(string[] args)
+	{
+		var here = Path.GetDirectoryName(Application.ExecutablePath);
+		Func<string, string, string> opt = delegate(string name, string otherwise) { int i = Array.IndexOf(args, name); return i >= 0 && i + 1 < args.Length ? args[i + 1] : otherwise; };
+		server = opt("--server", Path.Combine(here, "server"));
+		more = opt("--agent-args", "");
+		agentFile = Path.Combine(here, "agent.mjs");
+
+		Look.Window(this, "EDGEkit Remote");
+		power = Look.Button("Turn on", Look.Yellow, delegate { if (agent == null) TurnOn(); else TurnOff("Off"); });
+		connect = Look.Button("Connect a device", Look.Cyan, delegate { Tell(new { t = "code" }); });
+		local = Look.Button("Open in this PC's browser", Look.Text, delegate { Tell(new { t = "local" }); });
+		copy = Look.Button("Copy the link instead", Look.Text, delegate { if (link != null) Clipboard.SetText(link); });
+		var all = Look.Stack(FlowDirection.TopDown);
+		all.Padding = Look.Pad(22, 18, 22, 14);
+		all.MinimumSize = new Size(Look.Wide, 0);
+		all.Controls.Add(Look.Label("EDGEkit Remote", 16f, Look.Yellow, true));
+		all.Controls.Add(status);
+		all.Controls.Add(about);
+		code.Controls.Add(qr);
+		code.Controls.Add(qrText);
+		code.Controls.Add(copy);
+		code.Visible = false;
+		all.Controls.Add(code);
+		all.Controls.Add(devices);
+		buttons.Controls.Add(power);
+		buttons.Controls.Add(connect);
+		buttons.Controls.Add(local);
+		all.Controls.Add(buttons);
+		Controls.Add(all);
+		AcceptButton = null;
+
+		tray = new NotifyIcon { Icon = Icon, Text = "EDGEkit Remote: off", Visible = true, ContextMenuStrip = new ContextMenuStrip() };
+		tray.MouseClick += delegate(object s, MouseEventArgs e) { if (e.Button == MouseButtons.Left) ShowUp(); };
+		tray.BalloonTipClicked += delegate { ShowUp(); };
+		tray.ContextMenuStrip.Items.Add("Open", null, delegate { ShowUp(); });
+		var toggle = tray.ContextMenuStrip.Items.Add("Turn on", null, delegate { if (agent == null) TurnOn(); else TurnOff("Off"); });
+		tray.ContextMenuStrip.Items.Add("Exit", null, delegate { Quit(); });
+		tray.ContextMenuStrip.Opening += delegate { toggle.Text = agent == null ? "Turn on" : "Turn off"; };
+		countdown.Tick += delegate { Countdown(); };
+		CreateHandle(); // messages are passed to this thread through it, window shown or not
+		Draw("Off", new object[0]);
+	}
+
+	public void ShowUp() { Show(); WindowState = FormWindowState.Normal; Activate(); }
+
+	// Closed while on: it stays in the tray. Closed while off: the program ends.
+	protected override void OnFormClosing(FormClosingEventArgs e)
+	{
+		if (e.CloseReason == CloseReason.UserClosing && agent != null)
+		{
+			e.Cancel = true;
+			Hide();
+			tray.ShowBalloonTip(4000, "EDGEkit Remote is still on", "Turn it off from its icon here.", ToolTipIcon.None);
+			return;
+		}
+		base.OnFormClosing(e);
+		if (e.CloseReason != CloseReason.ApplicationExitCall) Quit();
+	}
+
+	void Quit()
+	{
+		if (agent != null) TurnOff("Off");
+		tray.Visible = false;
+		Application.Exit();
+	}
+
+	void Tell(object message) { if (agent != null) agent.Tell(message); }
+
+	void TurnOn()
+	{
+		using (var me = WindowsIdentity.GetCurrent())
+			if (new WindowsPrincipal(me).IsInRole(WindowsBuiltInRole.Administrator)) { Draw("EDGEkit Remote was started as administrator, so a connected device would be one too. Close it and start it normally.", new object[0]); return; }
+		int mine = ++run;
+		state = "starting";
+		try
+		{
+			agent = new Agent(server, agentFile, more,
+				delegate(Dictionary<string, object> m) { BeginInvoke((Action)delegate { if (mine == run) Heard(m); }); },
+				delegate { BeginInvoke((Action)delegate { if (mine == run && agent != null) TurnOff(state == "off" ? status.Text : "Remote control stopped by itself."); }); });
+			Draw("Starting...", new object[0]);
+		}
+		catch (Exception err) { agent = null; state = "off"; Draw("It did not start: " + err.Message, new object[0]); }
+	}
+
+	void TurnOff(string why)
+	{
+		run++;
+		var old = agent;
+		agent = null;
+		state = "off";
+		Withdraw();
+		NoCode();
+		connected.Clear();
+		Draw(why, new object[0]);
+		if (old != null) old.Stop();
+	}
+
+	static string Str(Dictionary<string, object> m, string key) { object v; return m.TryGetValue(key, out v) ? v as string : null; }
+
+	void Heard(Dictionary<string, object> m)
+	{
+		switch (Str(m, "t"))
+		{
+			case "state":
+				state = Str(m, "status");
+				var list = ((System.Collections.IEnumerable)m["devices"]).Cast<object>().ToArray();
+				Draw(Str(m, "text"), list);
+				Greet(list);
+				break;
+			case "pending":
+				Withdraw();
+				var id = Str(m, "id");
+				if (id == null) break;
+				NoCode();
+				askId = id;
+				ask = new AskWindow(Str(m, "name"), Str(m, "code"), delegate(bool yes) { if (askId == id) { askId = null; Tell(new { t = "decide", id = id, yes = yes }); } });
+				ask.Show();
+				break;
+			case "code":
+				qr.Rows = ((System.Collections.IEnumerable)m["rows"]).Cast<string>().ToArray();
+				link = Str(m, "link");
+				codeEnds = DateTime.UtcNow.AddSeconds(Convert.ToDouble(m["seconds"]));
+				connect.Text = "New code";
+				countdown.Start();
+				Countdown();
+				code.Visible = true;
+				break;
+			case "open":
+				var url = Str(m, "url");
+				if (url != null && url.StartsWith("http://127.0.0.1:", StringComparison.Ordinal)) Process.Start(url);
+				break;
+		}
+	}
+
+	void Withdraw() { askId = null; var old = ask; ask = null; if (old != null && !old.IsDisposed) old.Withdraw(); }
+
+	void Countdown()
+	{
+		int left = (int)Math.Ceiling((codeEnds - DateTime.UtcNow).TotalSeconds);
+		if (left <= 0) { NoCode(); return; }
+		qrText.Text = "Scan this with your device's camera. It works once, for " + left + " seconds.";
+	}
+
+	void NoCode() { countdown.Stop(); code.Visible = false; qr.Rows = null; link = null; connect.Text = "Connect a device"; }
+
+	// A device that connects is never silent.
+	void Greet(object[] list)
+	{
+		var now = new HashSet<string>();
+		foreach (var d in list.Cast<Dictionary<string, object>>()) if ((bool)d["connected"])
+		{
+			now.Add(Str(d, "id"));
+			if (!connected.Contains(Str(d, "id"))) tray.ShowBalloonTip(5000, "EDGEkit Remote", Str(d, "name") + " is connected to this PC.", ToolTipIcon.None);
+		}
+		connected = now;
+	}
+
+	void Draw(string text, object[] list)
+	{
+		SuspendLayout();
+		bool on = state == "on";
+		status.Text = text;
+		status.ForeColor = on ? Look.Cyan : Look.Text;
+		about.Visible = agent == null;
+		power.Text = agent == null ? "Turn on" : "Turn off";
+		connect.Visible = on;
+		local.Visible = on;
+		tray.Text = "EDGEkit Remote: " + (agent == null ? "off" : on ? "on" : "starting");
+		var old = devices.Controls.Cast<Control>().ToArray();
+		devices.Controls.Clear();
+		foreach (var c in old) c.Dispose();
+		if (agent != null && list.Length > 0) devices.Controls.Add(Look.Label("Your devices", 11f, Look.Yellow, true));
+		if (agent != null) foreach (var d in list.Cast<Dictionary<string, object>>())
+		{
+			var id = Str(d, "id");
+			var name = Str(d, "name");
+			bool live = (bool)d["connected"];
+			DateTime seen;
+			var when = live ? "connected now" : DateTime.TryParse(Str(d, "lastSeen"), out seen) ? "last here " + seen.ToLocalTime().ToString("g") : "";
+			devices.Controls.Add(Look.Label(name + ", " + when, 10f, live ? Look.Cyan : Look.Text));
+			var row = Look.Stack(FlowDirection.LeftToRight);
+			if (live) row.Controls.Add(Look.Button("Disconnect", Look.Text, delegate { Tell(new { t = "disconnect", id = id }); }));
+			row.Controls.Add(Look.Button("Remove", Look.Red, delegate { Tell(new { t = "forget", id = id }); }));
+			devices.Controls.Add(row);
+		}
+		ResumeLayout(true);
+	}
+}
