@@ -399,6 +399,8 @@ A link (`edgekit-remote://`) only opens the window. It never turns anything on a
 | `tools/tray-test.mjs`: the tray program's real buttons, on a hidden desktop; the QR code is read back from the picture | 17 of 17 |
 | A security review by a reader who did not write it | No way in found for a stranger. 14 findings, below |
 
+Built whole by the Release workflow's "server" box at 64da4a2 (2026-12-19; artifact `EDGEkitRemote`, 111 MB zipped, 351 MB unpacked): the browser and tray tests above pass on its editor, with the repo's agent and a test build of the tray program; its own tray program opens turned off, reads no option and ends when closed. Turn on was not pressed in that one, as it opens a real tunnel.
+
 **The security review** (2026-12-19, by a reader who did not write the code, who ran attacks against the gate, the real server and Chrome):
 
 | Found | Now |
@@ -422,7 +424,7 @@ Checked again the same day by the same reviewer, against the fixed code: 11 of t
 | Someone who knows the tunnel's address can crowd it with requests | A quick tunnel carries a limited number at once. Off and on gives a new address |
 | On this PC, a page of an extension that works together with another program there could get the session | The page must be told which address frames it |
 
-**Not done yet:** a real tunnel and the `cloudflared` download; the connecting page on its address; a phone or another PC; other browsers; the tray icon itself and its notices seen by a person (the hidden desktop has no taskbar); the link scheme's registration; its install by EDGEkit's installer; sign-ins that come back from another site (the session cookie does not go with them; GitHub's one-time code does not need it); the commands in the Command Palette; the PC asleep or offline.
+**Not done yet:** the license note for `qrcode-generator` (MIT; its package brings no license file); a real tunnel and the `cloudflared` download; the connecting page on its address; a phone or another PC; other browsers; the tray icon itself and its notices seen by a person (the hidden desktop has no taskbar); the link scheme's registration; its install by EDGEkit's installer; sign-ins that come back from another site (the session cookie does not go with them; GitHub's one-time code does not need it); the commands in the Command Palette; the PC asleep or offline.
 
 ### Remote control: decisions
 
