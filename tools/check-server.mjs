@@ -4,7 +4,7 @@
 //   node tools/check-server.mjs [folder]
 import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
 import { dirname, join } from 'node:path';
-import { webviewPage } from '../remote/webviews.mjs';
+import { webviewFiles } from '../remote/webviews.mjs';
 import { checkout, root } from './checkout.mjs';
 
 const server = process.argv[2] ?? join(dirname(checkout), 'vscode-reh-web-win32-x64');
@@ -31,7 +31,7 @@ for (const name of readdirSync(join(server, 'extensions'))) {
   if (browser) check([browser, `${browser}.js`].some((f) => { const p = join(server, 'extensions', name, f); return existsSync(p) && statSync(p).isFile(); }), `${name} has no browser part (${browser}).`);
 }
 check(existsSync(join(server, 'node.exe')), 'There is no node.exe.');
-try { webviewPage(server, 'http://127.0.0.1:1'); } catch (err) { problems.push(err.message); }
+try { webviewFiles(server); } catch (err) { problems.push(err.message); }
 
 const size = (p) => { const s = statSync(p); return s.isDirectory() ? readdirSync(p).reduce((n, f) => n + size(join(p, f)), 0) : s.size; };
 const mb = (n) => `${(n / 1024 / 1024).toFixed(0)} MB`;
