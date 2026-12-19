@@ -375,7 +375,7 @@ On the `remote` branch, 2026-12-19, not finished: the parts are built and tested
 |---|---|---|
 | The tray program | `remote/tray/Tray.cs` | C# on .NET Framework 4.8, which Windows 10 and 11 have, so it is one file of about 180 KB, built with Windows' own compiler (`tools/build-tray.mjs`). On and off, the QR code and Copy the link, Allow and Deny, the devices with Disconnect and Remove, a notice for each device that connects. It starts the agent in a Windows job, which ends everything with it, however it ends. Closed while off, it ends. It refuses to turn on when started as administrator |
 | The agent | `remote/agent.mjs` | Owns the server, the gatekeeper, the tunnels and pairing. Run by the server's own `node.exe`; talks to the tray program in lines of JSON, and stops when that goes |
-| The gatekeeper | `remote/gate.mjs` | The only thing a browser or a tunnel reaches. Without a session every page is "Not found." The server's token is added here and never leaves the PC as anything that opens it |
+| The gatekeeper | `remote/gate.mjs` | The only thing a browser or a tunnel reaches. Without a session every page is "Not found." It adds the server's token itself, whatever the browser sends |
 | Pairing | `remote/devices.mjs` | EDGEmobile's `phones.mjs` at ca17369, for plain requests: the one-time key and Allow for a new device, a signed challenge naming the address for a known one |
 | The tunnels | `remote/tunnel.mjs` | EDGEmobile's pinned `cloudflared` and ready check; two quick tunnels, one for the workbench and one for the webviews. No keeper: the job does that. **Not run yet** |
 | The connecting page | `remote/loader` | For `remote.edgemodders.ai`: keeps the device's key, which no page can read, and talks only to `*.trycloudflare.com`. **Not put up yet** |
@@ -385,7 +385,7 @@ How a device gets in:
 | Step | What |
 |---|---|
 | 1 | The QR code opens `https://remote.edgemodders.ai/#<tunnel>.<one-time key>`. The key works once, for 60 seconds |
-| 2 | The page signs a challenge that names this PC's address. A new device waits for Allow, with the same six digits on both screens. Deny has the focus, and Allow can be pressed after 1.5 seconds |
+| 2 | After a click on **Connect**, the page signs a challenge that names this PC's address. A new device waits for Allow, with the same six digits on both screens. Deny has the focus, and Allow can be pressed after 1.5 seconds |
 | 3 | It gets a ticket (one use, 30 seconds) and opens the PC's address, which trades the ticket for a session: a cookie no page can read, for that address only, for 12 hours |
 | 4 | Disconnect ends the session and its live connections at once. Remove also forgets the device. A new tunnel address ends every session of the old one |
 
@@ -393,13 +393,27 @@ A link (`edgekit-remote://`) only opens the window. It never turns anything on a
 
 | Test, all on the dev PC | Result, 2026-12-19 |
 |---|---|
-| `tools/gate-test.mjs`: who must not get in (51 checks; also in the workflow) | 51 of 51 |
-| `tools/server-test.mjs`: the whole path in a headless Chrome, with a self-signed stand-in for Cloudflare and `remote.edgemodders.ai` | @@SERVER@@ |
-| `tools/server-test.mjs ... local`: opened on the PC, no tunnel | @@LOCAL@@ |
+| `tools/gate-test.mjs`: who must not get in, and what the review found (also in the workflow) | 65 of 65 |
+| `tools/server-test.mjs`: the whole path in a headless Chrome, with a self-signed stand-in for Cloudflare and `remote.edgemodders.ai` | 26 of 26 |
+| `tools/server-test.mjs ... local`: opened on the PC, no tunnel | 14 of 14 |
 | `tools/tray-test.mjs`: the tray program's real buttons, on a hidden desktop; the QR code is read back from the picture | 17 of 17 |
-| A security review by a reader who did not write it | @@REVIEW@@ |
+| A security review by a reader who did not write it | No way in found for a stranger. 14 findings, below |
 
-**Not done yet:** a real tunnel and the `cloudflared` download; the connecting page on its address; a phone or another PC; other browsers; the tray icon itself and its notices seen by a person (the hidden desktop has no taskbar); the link scheme's registration; its install by EDGEkit's installer; the commands in the Command Palette; the PC asleep or offline.
+**The security review** (2026-12-19, by a reader who did not write the code, who ran attacks against the gate, the real server and Chrome):
+
+| Found | Now |
+|---|---|
+| One odd request to the webviews' address, with no sign-in, stopped everything | Addresses are compared, never parsed, and nothing a stranger sends can throw |
+| On this PC, another program's port on 127.0.0.1 was sent the session and the server's token (a browser shares cookies between ports) | Two random names under `.localhost`, new at each start |
+| Another program could take `localhost` on IPv6 and become the webviews' address | Both loopback addresses are taken, or it does not start |
+| A website could open the editor on a device already allowed, hold its window, and send messages into the extensions' pages | The connecting page waits for a click, and the editor's window cannot be held by the site that opened it |
+| Every webview had one origin, so a bad page in one could act as another | On this PC each has its own again. **Through the tunnels still open:** a quick tunnel has no subdomains. The owner's decision |
+| A stranger could fill the list of challenges, so nobody could connect | A challenge proves itself, and there is no list |
+| A device that only read files was never announced or listed | Every sign-in gives a notice and is listed, this PC's browser too |
+| A link could have set the tray program's test options | Only a test build has them. The released one reads no argument |
+| Smaller ones: a device list that cannot be saved, downloads that outlived Disconnect, answers that never ended, odd codes and long names, files on network shares, the player's own `cloudflared` settings | Fixed |
+
+**Not done yet:** a real tunnel and the `cloudflared` download; the connecting page on its address; a phone or another PC; other browsers; the tray icon itself and its notices seen by a person (the hidden desktop has no taskbar); the link scheme's registration; its install by EDGEkit's installer; sign-ins that come back from another site (the session cookie does not go with them; GitHub's one-time code does not need it); the commands in the Command Palette; the PC asleep or offline.
 
 ### Remote control: decisions
 
