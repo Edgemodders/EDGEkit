@@ -626,7 +626,7 @@ const edits = [
     from: "\t\tconst staticRoute = posix.join(basePath, this._productPath, STATIC_PATH);\n",
     to: "\t\t// EDGEkit: where the webviews' page is served (remote/gate.mjs), never Microsoft's CDN.\n" +
       "\t\tconst givenWebviewOrigin = getFirstHeader('x-edgekit-webview-origin');\n" +
-      "\t\tconst webviewOrigin = givenWebviewOrigin && /^https?:\\/\\/[a-z0-9.-]+(:\\d+)?$/.test(givenWebviewOrigin) ? givenWebviewOrigin : 'https://webviews.invalid';\n\n" +
+      "\t\tconst webviewOrigin = givenWebviewOrigin && /^https?:\\/\\/(\\{\\{uuid\\}\\}\\.)?[a-z0-9.-]+(:\\d+)?$/.test(givenWebviewOrigin) ? givenWebviewOrigin : 'https://webviews.invalid';\n\n" +
       "\t\tconst staticRoute = posix.join(basePath, this._productPath, STATIC_PATH);\n",
   },
   {
@@ -639,7 +639,7 @@ const edits = [
     name: 'Server: the webviews come from the PC (the page may frame them)',
     file: 'src/vs/server/node/webClientServer.ts',
     from: "createWorkbenchContentSecurityPolicy(scriptNonce, WORKBENCH_NLS_BASE_URL, remoteAuthority, useTestResolver);",
-    to: "createWorkbenchContentSecurityPolicy(scriptNonce, WORKBENCH_NLS_BASE_URL, remoteAuthority, useTestResolver).replace('https://*.vscode-cdn.net', webviewOrigin); // EDGEkit",
+    to: "createWorkbenchContentSecurityPolicy(scriptNonce, WORKBENCH_NLS_BASE_URL, remoteAuthority, useTestResolver).replace('https://*.vscode-cdn.net', webviewOrigin.replace('{{uuid}}', '*')); // EDGEkit",
   },
 ];
 

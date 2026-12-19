@@ -38,6 +38,14 @@ async function start() {
   history.replaceState(null, '', location.pathname); // the key works once, but need not stay in the address bar
   if (!link) return say('Scan the code EDGEkit shows on your PC to connect this device.');
   const origin = `https://${link[1]}.trycloudflare.com`; // only ever a tunnel of this kind
+  // A known device needs no new code, so any website could open this page and have it sign in: only a click here does.
+  if (top !== self) return say('Open this page by itself to connect.');
+  say('Connect this device to your PC?');
+  const button = document.getElementById('go');
+  button.hidden = false;
+  button.focus();
+  await new Promise((clicked) => button.addEventListener('click', (e) => { if (e.isTrusted) clicked(); }));
+  button.hidden = true;
   say('Connecting to your PC...');
   try {
     const pair = await deviceKey();

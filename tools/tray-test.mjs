@@ -95,7 +95,7 @@ try {
 
   await act('press', { window: MAIN, button: 'Turn on' });
   s = await seen((x) => names(win(x, MAIN)).includes('Connect a device'), 30000);
-  check('Turn on', names(win(s, MAIN)).includes('Turn off') && listening() === 2, `${names(win(s, MAIN)).join(' | ')}; "${win(s, MAIN).texts[1]}"`);
+  check('Turn on', names(win(s, MAIN)).includes('Turn off') && listening() >= 2, `${names(win(s, MAIN)).join(' | ')}; "${win(s, MAIN).texts[1]}"`);
   await act('press', { window: MAIN, button: 'Connect a device' });
   s = await seen((x) => win(x, MAIN).texts.some((t) => /Scan this/.test(t)), 5000);
   await sleep(300);
@@ -137,7 +137,7 @@ try {
   await act('close', { window: MAIN });
   await sleep(700);
   s = await act('see');
-  check('closing the window while on keeps it on, in the tray', s.running && !win(s, MAIN) && listening() === 2);
+  check('closing the window while on keeps it on, in the tray', s.running && !win(s, MAIN) && listening() >= 2);
   await act('again', { with: 'x' });
   s = await seen((x) => win(x, MAIN), 5000);
   await act('press', { window: MAIN, button: 'Turn off' });

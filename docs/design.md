@@ -282,7 +282,7 @@ What the server build needs beyond the scripts:
 
 | Need | Why |
 |---|---|
-| **The webview origin** | Upstream's browser workbench loads every webview from Microsoft's CDN (`https://{{uuid}}.vscode-cdn.net/...`): `product.json`'s `webviewContentExternalBaseUrlTemplate`, which `brand.mjs` keeps from upstream (it names an upstream Insiders commit), else the same CDN with the app's own commit (`environmentService.ts`). EDGEkit's commits are not on that CDN, and every webview the EDGE tools open (EDGEdeck's page, EDGEmat, EDGEfab) would ask Microsoft's servers. EDGEmods' S0 test worked through it. EDGEkit must serve them from the PC. **Decided: a second origin, and how (2026-12-19):** `remote/webviews.mjs` serves upstream's page with its origin check changed to the one workbench address that may frame it, since a tunnel has no subdomains for upstream's check, and tells the browser the same (`frame-ancestors`). The server takes that origin from a header only `remote/front.mjs` sets, and without one the webviews stay empty, never the CDN. The choices were: a second origin (a second quick tunnel, only for webviews; a quick tunnel has no `{{uuid}}` subdomains, so webviews would share that origin with each other but not with the workbench), or the workbench's own origin, as code-server does (simpler, but a webview could then reach the workbench). Unverified which works in the loader's frame |
+| **The webview origin** | Upstream's browser workbench loads every webview from Microsoft's CDN (`https://{{uuid}}.vscode-cdn.net/...`): `product.json`'s `webviewContentExternalBaseUrlTemplate`, which `brand.mjs` keeps from upstream (it names an upstream Insiders commit), else the same CDN with the app's own commit (`environmentService.ts`). EDGEkit's commits are not on that CDN, and every webview the EDGE tools open (EDGEdeck's page, EDGEmat, EDGEfab) would ask Microsoft's servers. EDGEmods' S0 test worked through it. EDGEkit must serve them from the PC. **Decided: a second origin, and how (2026-12-19):** `remote/webviews.mjs` serves upstream's page with its origin check changed to the one workbench address that may frame it, since a tunnel has no subdomains for upstream's check, and tells the browser the same (`frame-ancestors`). The server takes that origin from a header only `remote/gate.mjs` sets, and without one the webviews stay empty, never the CDN. The choices were: a second origin (a second quick tunnel, only for webviews; a quick tunnel has no `{{uuid}}` subdomains, so webviews would share that origin with each other but not with the workbench), or the workbench's own origin, as code-server does (simpler, but a webview could then reach the workbench). Unverified which works in the loader's frame |
 | **Its own data and extensions folders** | Issue #10 proposes the desktop app's `--extensions-dir`. Two processes updating one folder, with a running extension host holding its files on Windows, could leave an update half done (unverified). Proposed instead: the server's own folders under `.edgekit-server`, with the EDGE extensions as its built-ins and the same updates from Open VSX |
 | **Settings that point at the PC** | EDGEdeck's library, REDcode's game folder and REDbridge. EDGEmods' S0 found EDGEdeck on an empty library, offering a deploy that would take the player's mods out of the game. Proposed: at each start, the host copies a short list of keys from the desktop user's settings into the server's Machine settings. Each EDGE extension names its keys |
 | **Not twice** | In the browser, the onboarding and the Claude Code first-run install stay off: the desktop app did them. Claude Code itself in a browser-served EDGEkit is unverified |
@@ -348,12 +348,12 @@ Each ends with a test, and the phases that let anything in from outside end with
 
 ### R0 as built
 
-On the `remote` branch, 2026-12-19. `tools/build.ps1 -Server` builds it, the Release workflow's "server" box runs that alone (build only), and `node remote/start.mjs <server folder>` starts it on this PC. About 106 MB zipped and 341 MB unpacked, so it goes inside the installer (today's download is 153 MB).
+On the `remote` branch, 2026-12-19. `tools/build.ps1 -Server` builds it, the Release workflow's "server" box runs that alone (build only), and `node remote/agent.mjs <server folder> --local` starts it on this PC (from R1; `{"t":"local"}` on its input gives a link). About 106 MB zipped and 341 MB unpacked, so it goes inside the installer (today's download is 153 MB).
 
 | Part | File | As built |
 |---|---|---|
 | The server | upstream's `vscode-reh-web-win32-x64` | Every EDGEkit patch and pinned extension. A token of its own at each start, in a file, not on the command line. Listens on 127.0.0.1 only, telemetry off, its data in `~/.edgekit-server` |
-| The front | `remote/front.mjs` | What the browser talks to: passes the workbench on to the server and serves the webviews. Takes only requests that name it, and WebSockets only from the workbench. R1's gatekeeper and tunnel go in front |
+| The front | replaced in R1 by the gatekeeper, `remote/gate.mjs` | What the browser talks to |
 | The webviews | `remote/webviews.mjs` | From the PC, on an address with a name of its own |
 | The settings | `remote/settings.mjs` | 17 settings that say where things are (the game, EDGEdeck's library, REDbridge and the like), copied from the desktop EDGEkit at each start. No other setting and no key |
 
@@ -363,9 +363,43 @@ On the `remote` branch, 2026-12-19. `tools/build.ps1 -Server` builds it, the Rel
 | Upstream's server build leaves out the browser parts of 19 of its own extensions, so TypeScript and JavaScript help failed to start | `tools/server-web-parts.mjs` adds them, and `check-server.mjs` fails without them |
 | Upstream starts light in a browser | REDnode HUD, as on the desktop |
 | The build translates TypeScript without checking it, so a type error in a patch passed | The workflow type-checks the workbench, for the app too. It found one: unreachable code in an onboarding edit, fixed |
-| A folder opens in Restricted Mode without asking (upstream's default, on the desktop too), and the EDGE tools stay off until it is trusted | Open: the owner's call whether EDGEkit asks |
+| A folder opens in Restricted Mode without asking (upstream's default, on the desktop too), and the EDGE tools stay off until it is trusted | EDGEkit asks the first time a folder opens, on the desktop too (the owner's yes, 2026-12-19) |
 
 Tested by script (`tools/server-test.mjs`, a headless Chrome, scratch folders), 13 of 13: the name and theme, the folder, the nine EDGE tools, EDGEdeck's page on the copied library, no Copilot, every extension starting, no request to Microsoft's servers, nothing without the token. **Not tested yet:** the player's real library and game, REDcode with REDbridge, another browser than Chrome, and Claude Code in the browser.
+
+### R1 as built
+
+On the `remote` branch, 2026-12-19, not finished: the parts are built and tested on the dev PC with a stand-in for the tunnel. **Nothing has been opened to the internet yet.** The name is **EDGEkit Remote**, its program `EDGEkitRemote.exe`, its link scheme `edgekit-remote` (names proposed; the owner's to change).
+
+| Part | File | As built |
+|---|---|---|
+| The tray program | `remote/tray/Tray.cs` | C# on .NET Framework 4.8, which Windows 10 and 11 have, so it is one file of about 180 KB, built with Windows' own compiler (`tools/build-tray.mjs`). On and off, the QR code and Copy the link, Allow and Deny, the devices with Disconnect and Remove, a notice for each device that connects. It starts the agent in a Windows job, which ends everything with it, however it ends. Closed while off, it ends. It refuses to turn on when started as administrator |
+| The agent | `remote/agent.mjs` | Owns the server, the gatekeeper, the tunnels and pairing. Run by the server's own `node.exe`; talks to the tray program in lines of JSON, and stops when that goes |
+| The gatekeeper | `remote/gate.mjs` | The only thing a browser or a tunnel reaches. Without a session every page is "Not found." The server's token is added here and never leaves the PC as anything that opens it |
+| Pairing | `remote/devices.mjs` | EDGEmobile's `phones.mjs` at ca17369, for plain requests: the one-time key and Allow for a new device, a signed challenge naming the address for a known one |
+| The tunnels | `remote/tunnel.mjs` | EDGEmobile's pinned `cloudflared` and ready check; two quick tunnels, one for the workbench and one for the webviews. No keeper: the job does that. **Not run yet** |
+| The connecting page | `remote/loader` | For `remote.edgemodders.ai`: keeps the device's key, which no page can read, and talks only to `*.trycloudflare.com`. **Not put up yet** |
+
+How a device gets in:
+
+| Step | What |
+|---|---|
+| 1 | The QR code opens `https://remote.edgemodders.ai/#<tunnel>.<one-time key>`. The key works once, for 60 seconds |
+| 2 | The page signs a challenge that names this PC's address. A new device waits for Allow, with the same six digits on both screens. Deny has the focus, and Allow can be pressed after 1.5 seconds |
+| 3 | It gets a ticket (one use, 30 seconds) and opens the PC's address, which trades the ticket for a session: a cookie no page can read, for that address only, for 12 hours |
+| 4 | Disconnect ends the session and its live connections at once. Remove also forgets the device. A new tunnel address ends every session of the old one |
+
+A link (`edgekit-remote://`) only opens the window. It never turns anything on and never allows a device.
+
+| Test, all on the dev PC | Result, 2026-12-19 |
+|---|---|
+| `tools/gate-test.mjs`: who must not get in (51 checks; also in the workflow) | 51 of 51 |
+| `tools/server-test.mjs`: the whole path in a headless Chrome, with a self-signed stand-in for Cloudflare and `remote.edgemodders.ai` | @@SERVER@@ |
+| `tools/server-test.mjs ... local`: opened on the PC, no tunnel | @@LOCAL@@ |
+| `tools/tray-test.mjs`: the tray program's real buttons, on a hidden desktop; the QR code is read back from the picture | 17 of 17 |
+| A security review by a reader who did not write it | @@REVIEW@@ |
+
+**Not done yet:** a real tunnel and the `cloudflared` download; the connecting page on its address; a phone or another PC; other browsers; the tray icon itself and its notices seen by a person (the hidden desktop has no taskbar); the link scheme's registration; its install by EDGEkit's installer; the commands in the Command Palette; the PC asleep or offline.
 
 ### Remote control: decisions
 

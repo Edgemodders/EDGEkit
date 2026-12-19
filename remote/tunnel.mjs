@@ -9,9 +9,10 @@
 import { spawn } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import dns from 'node:dns/promises';
-import { createWriteStream, existsSync, mkdirSync, readFileSync, readdirSync, renameSync, rmSync } from 'node:fs';
+import { createWriteStream, existsSync, mkdirSync, readFileSync, readdirSync, renameSync, rmSync, writeFileSync } from 'node:fs';
 import net from 'node:net';
-import { join } from 'node:path';
+import { dirname, join } from 'node:path';
+import { pipeline } from 'node:stream/promises';
 
 export const CLOUDFLARED = {
   version: '2026.10.6',
@@ -37,25 +38,25 @@ export async function fetchCloudflared(data, onProgress = () => {}) {
   try {
     const res = await fetch(CLOUDFLARED.url);
     if (!res.ok || !res.body) throw new Error(`GitHub answered ${res.status}`);
-    const total = Number(res.headers.get('content-length')) || CLOUDFLARED.size;
     const hash = createHash('sha256');
-    const out = createWriteStream(part);
     let received = 0;
     let last = 0;
-    for await (const chunk of res.body) {
-      hash.update(chunk);
-      received += chunk.length;
-      if (!out.write(chunk)) await new Promise((r) => out.once('drain', r));
-      if (Date.now() - last > 250) { last = Date.now(); onProgress(received, total); }
-    }
-    await new Promise((done, fail) => out.end((err) => (err ? fail(err) : done())));
+    await pipeline(res.body, async function* (chunks) {
+      for await (const chunk of chunks) {
+        received += chunk.length;
+        if (received > CLOUDFLARED.size) throw new Error('the download is larger than the version pinned in EDGEkit, so it was not kept');
+        hash.update(chunk);
+        if (Date.now() - last > 250) { last = Date.now(); onProgress(received, CLOUDFLARED.size); }
+        yield chunk;
+      }
+    }, createWriteStream(part));
     if (hash.digest('hex') !== CLOUDFLARED.sha256) throw new Error('the download did not match the checksum pinned in EDGEkit, so it was not kept');
     mkdirSync(dir, { recursive: true });
     renameSync(part, join(dir, 'cloudflared.exe'));
   } finally {
     rmSync(part, { force: true });
   }
-  for (const d of readdirSync(root)) if (d !== CLOUDFLARED.version) rmSync(join(root, d), { recursive: true, force: true });
+  for (const d of readdirSync(root)) if (/^\d{4}\.\d+\.\d+$/.test(d) && d !== CLOUDFLARED.version) rmSync(join(root, d), { recursive: true, force: true });
   const exe = findCloudflared(data);
   if (!exe) throw new Error('cloudflared was not kept (an antivirus may have taken it)');
   return exe;
@@ -85,7 +86,11 @@ async function nameServers() {
 /** Opens a tunnel to a port here. Resolves with { origin, stop } when its address answers; onEnd if it stops by itself. */
 export async function openTunnel(exe, port, { onEnd = () => {}, log = () => {} } = {}) {
   const metrics = await freePort();
-  const child = spawn(exe, ['tunnel', '--no-autoupdate', '--metrics', `127.0.0.1:${metrics}`, '--url', `http://127.0.0.1:${port}`], { windowsHide: true, stdio: ['ignore', 'pipe', 'pipe'] });
+  // Its own empty settings file: a player's cloudflared settings are for their own tunnels, never for this one.
+  const config = join(dirname(dirname(exe)), 'edgekit.yml');
+  writeFileSync(config, '');
+  const env = Object.fromEntries(Object.entries(process.env).filter(([k]) => !/^TUNNEL_/i.test(k)));
+  const child = spawn(exe, ['tunnel', '--config', config, '--no-autoupdate', '--metrics', `127.0.0.1:${metrics}`, '--url', `http://127.0.0.1:${port}`], { env, windowsHide: true, stdio: ['ignore', 'pipe', 'pipe'] });
   process.once('exit', () => child.kill()); // also when we are stopped while it connects
   let stopping = false;
   let ended = null;

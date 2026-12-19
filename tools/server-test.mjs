@@ -69,9 +69,8 @@ try {
   if (heard.state?.status !== 'on') throw new Error(`not on: ${JSON.stringify(heard.state)} ${trouble.slice(-600)}`);
   check('the agent turns on', true, `${seconds()}; ${heard.state.text}`);
   const netstat = execFileSync('netstat', ['-ano'], { encoding: 'utf8' }).split('\n').filter((l) => /LISTENING/.test(l) && ports.some((p) => l.includes(`:${p} `)));
-  check('only this PC can reach it directly', netstat.length === 2 && netstat.every((l) => l.includes('127.0.0.1:')), netstat.map((l) => l.trim().split(/\s+/)[1]).join(', '));
-  const origin = local ? `http://127.0.0.1:${ports[0]}` : `https://${TUNNEL[0]}`;
-  const webviews = local ? `http://localhost:${ports[1]}` : `https://${TUNNEL[1]}`;
+  check('only this PC can reach it directly', netstat.length >= 2 && netstat.every((l) => /(127\.0\.0\.1|\[::1\]):/.test(l)), netstat.map((l) => l.trim().split(/\s+/)[1]).join(', '));
+  let origin = `https://${TUNNEL[0]}`;
 
   const debug = await freePort();
   chrome = spawn('C:/Program Files/Google/Chrome/Application/chrome.exe', ['--headless=new', `--remote-debugging-port=${debug}`, `--user-data-dir=${join(work, 'chrome')}`, '--no-first-run', '--disable-background-networking', '--window-size=1500,1250',
@@ -93,21 +92,27 @@ try {
   };
   await watch();
   await send('Page.enable');
+  await send('Emulation.setFocusEmulationEnabled', { enabled: true }); // EDGEkit asks about trust once its window has the focus
   const run = async (expression, s) => (await send('Runtime.evaluate', { expression, returnByValue: true, awaitPromise: true }, s)).result.value;
   const shot = async (name) => writeFileSync(join(work, name), Buffer.from((await send('Page.captureScreenshot', { format: 'png' })).data, 'base64'));
   const go = async (url) => { await send('Page.navigate', { url: 'about:blank' }); await send('Page.navigate', { url }); };
   const said = () => run("document.getElementById('say')?.textContent + ' ' + document.getElementById('code')?.textContent");
+  const click = async (js) => { const p = JSON.parse(await run(`(() => { const e = ${js}; if (!e) return 'null'; const r = e.getBoundingClientRect(); return JSON.stringify({ x: r.x + r.width / 2, y: r.y + r.height / 2 }); })()`)); if (!p) return false; for (const type of ['mousePressed', 'mouseReleased']) await send('Input.dispatchMouseEvent', { type, x: p.x, y: p.y, button: 'left', clickCount: 1 }); return true; };
+  // The connecting page waits for a real click.
+  const connect = async (link, look) => { await go(link); await until(() => run("document.getElementById('go')?.hidden === false"), 5000); if (look) { await sleep(700); check('the connecting page does nothing until it is clicked', !heard.pending?.id && /Connect this device/.test(await said()), await said()); await shot('r1-connect.png'); } await click("document.getElementById('go')"); };
   const workbench = () => run("!!document.querySelector('.monaco-workbench .activitybar .action-label')");
 
   if (local) {
     tell({ t: 'local' });
-    await go((await until(() => heard.open)).url);
+    const { url } = await until(() => heard.open);
+    origin = new URL(url).origin;
+    await go(url);
   } else {
     // As a player would: a code on the PC, the link in the browser, the same six digits on both, Deny, then Allow.
     const code = async () => { delete heard.code; tell({ t: 'code' }); return (await until(() => heard.code, 5000)); };
     const qr = await code();
     check('the QR code', qr.rows.length >= 33 && qr.rows.every((r) => r.length === qr.rows.length) && qr.link.startsWith(`https://${LOADER}/#test-work-bench.`), `${qr.rows.length} squares wide, good for ${qr.seconds} s`);
-    await go(qr.link);
+    await connect(qr.link, true);
     await until(() => heard.pending?.id, 8000);
     const digits = heard.pending?.code;
     const shown = await until(async () => (await said()).includes(digits) && said(), 5000);
@@ -116,9 +121,9 @@ try {
     await shot('r1-code.png');
     tell({ t: 'decide', id: heard.pending.id, yes: false });
     check('Deny', /Not connected/.test(await until(async () => /Not connected/.test(await said()) && said(), 6000)), await said());
-    await go(qr.link);
+    await connect(qr.link);
     check('the same code again', /Not connected/.test(await until(async () => /Not connected/.test(await said()) && said(), 6000)), await said());
-    await go((await code()).link);
+    await connect((await code()).link);
     await until(() => heard.pending?.id, 8000);
     tell({ t: 'decide', id: heard.pending.id, yes: true });
   }
@@ -127,10 +132,9 @@ try {
   if (!local) {
     const cookies = (await send('Network.getAllCookies')).cookies.find((c) => c.name === '__Host-edgekit');
     check('the session is out of reach of any page', cookies?.httpOnly && cookies.secure && cookies.sameSite === 'Strict' && !/__Host/.test(await run('document.cookie')), JSON.stringify({ httpOnly: cookies?.httpOnly, secure: cookies?.secure, sameSite: cookies?.sameSite }));
-    check('the PC lists the device', heard.state.devices.length === 1 && heard.state.devices[0].connected, JSON.stringify(heard.state.devices.map((d) => [d.name, d.connected])));
+    check('the PC lists the device', heard.state.devices.length === 1 && heard.state.devices[0].live && heard.entered?.name === heard.state.devices[0].name, JSON.stringify(heard.state.devices.map((d) => [d.name, d.live])));
   }
   await until(() => run("!!document.querySelector('.monaco-dialog-box')"), 6000); // EDGEkit asks the first time a folder opens
-  const click = async (js) => { const p = JSON.parse(await run(`(() => { const e = ${js}; if (!e) return 'null'; const r = e.getBoundingClientRect(); return JSON.stringify({ x: r.x + r.width / 2, y: r.y + r.height / 2 }); })()`)); if (!p) return false; for (const type of ['mousePressed', 'mouseReleased']) await send('Input.dispatchMouseEvent', { type, x: p.x, y: p.y, button: 'left', clickCount: 1 }); return true; };
   const dialog = await run("document.querySelector('.monaco-dialog-box')?.innerText");
   check('a new folder: it asks whether to trust it', /trust the authors/i.test(dialog ?? ''), (dialog ?? 'no question').replace(/\s+/g, ' ').slice(0, 130));
   await shot('r1-trust.png');
@@ -166,11 +170,10 @@ try {
     }
     return null;
   }, 25000);
-  check("EDGEdeck's page, from the PC's second address", webview?.origin === webviews, webview ? JSON.stringify(webview) : `not shown; the palette had ${rows.slice(0, 4).join(' ; ')}`);
+  check("EDGEdeck's page, from the PC's second address", local ? /^http:\/\/[a-z0-9]{52}\.e[0-9a-f]{24}\.localhost:/.test(webview?.origin ?? '') : webview?.origin === `https://${TUNNEL[1]}`, webview ? JSON.stringify(webview) : `not shown; the palette had ${rows.slice(0, 4).join(' ; ')}`);
   check("an extension's page cannot read the editor's key", webview?.cookies === 0, `${webview?.cookies ?? '?'} characters of cookies in the page`);
   await sleep(1000); await shot('r0-2.png');
-  const ours = [new URL(origin).host, new URL(webviews).host, LOADER];
-  const outside = [...hosts].filter(([h]) => !ours.includes(h));
+  const outside = [...hosts].filter(([h]) => ![...TUNNEL, LOADER].includes(h) && !/\.localhost:\d+$/.test(h));
   check("no request to Microsoft's servers", !outside.some(([h]) => /vscode-cdn|microsoft|visualstudio|msecnd|azure/i.test(h)), `other places asked: ${outside.map(([h, p]) => h + p).join(', ') || 'none'}`);
   const broken = errors.filter((x) => /Activating extension .* failed/.test(x));
   check('every extension starts', !broken.length, broken.join('; ') || 'no failure in the console');
@@ -179,17 +182,17 @@ try {
   if (!local) {
     const known = heard.state.devices[0].id;
     tell({ t: 'disconnect', id: known });
-    check('Disconnect: the PC drops it at once', await until(() => !heard.state.devices[0].connected, 4000), JSON.stringify(heard.state.devices.map((d) => [d.name, d.connected])));
+    check('Disconnect: the PC drops it at once', await until(() => !heard.state.devices[0].live && !heard.state.devices[0].signedIn, 4000), JSON.stringify(heard.state.devices.map((d) => [d.name, d.live])));
     await sleep(500);
     await go(`${origin}/`);
     check('and the page is gone for it', /^Not found\.$/.test(await until(() => run('document.body?.innerText'), 5000)), await run('document.body?.innerText'));
     delete heard.code; delete heard.pending; tell({ t: 'code' });
-    await go((await until(() => heard.code, 5000)).link);
+    await connect((await until(() => heard.code, 5000)).link);
     check('a known device comes back without Allow', await until(workbench, 45000) && !heard.pending?.id, `pending: ${JSON.stringify(heard.pending ?? null)}`);
     tell({ t: 'forget', id: known });
     await until(() => !heard.state.devices.length, 4000);
     delete heard.pending; delete heard.code; tell({ t: 'code' });
-    await go((await until(() => heard.code, 5000)).link);
+    await connect((await until(() => heard.code, 5000)).link);
     check('a removed device has to be allowed again', await until(() => heard.pending?.id, 8000), `pending: ${heard.pending?.name}`);
   }
   // Every process below the agent, by id and start time, then which of them are still there.

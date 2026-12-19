@@ -8,19 +8,20 @@
 // A paired device signs a fresh challenge with an ECDSA P-256 key its browser will not give out, naming the address
 // it talks to, so a signature for one address is worthless at another. devices.json keeps public keys only.
 import { createHash, createPublicKey, randomBytes, randomInt, timingSafeEqual, verify } from 'node:crypto';
-import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 
 export const KEY_MS = 60_000;
 export const DECIDE_MS = 60_000;
 const B64URL_32 = /^[A-Za-z0-9_-]{43}$/; // 32 bytes
+const ONE_TIME_KEY = /^[A-Za-z0-9_-]{22}$/; // 16 bytes
 const same = (a, b) => a.length === b.length && timingSafeEqual(Buffer.from(a), Buffer.from(b));
 
 /** "Chrome 143 on Windows" from a user agent: a hint for the player, never proof. */
 export function deviceName(ua = '') {
-  const os = /Android [\d.]+/.exec(ua)?.[0] ?? /iPhone|iPad/.exec(ua)?.[0] ?? /Windows|Mac OS X|CrOS|Linux/.exec(ua)?.[0] ?? 'an unknown system';
+  const os = /Android [\d.]{1,10}/.exec(ua)?.[0] ?? /iPhone|iPad/.exec(ua)?.[0] ?? /Windows|Mac OS X|CrOS|Linux/.exec(ua)?.[0] ?? 'an unknown system';
   const names = { Version: 'Safari', CriOS: 'Chrome', EdgA: 'Edge', Edg: 'Edge', SamsungBrowser: 'Samsung Internet', FxiOS: 'Firefox' };
-  const b = /(SamsungBrowser|FxiOS|Firefox|EdgA|Edg|CriOS|Chrome|Version)\/(\d+)/.exec(ua);
+  const b = /(SamsungBrowser|FxiOS|Firefox|EdgA|Edg|CriOS|Chrome|Version)\/(\d{1,5})/.exec(ua);
   return `${b ? `${names[b[1]] ?? b[1]} ${b[2]}` : 'A browser'} on ${os}`;
 }
 
@@ -46,10 +47,11 @@ function signatureOk(jwk, origin, challenge, sig) {
 }
 
 export class Devices {
-  constructor({ dataDir, onChange = () => {} }) {
+  constructor({ dataDir, onChange = () => {}, onProblem = () => {} }) {
     mkdirSync(dataDir, { recursive: true });
     this.file = join(dataDir, 'devices.json');
     this.onChange = onChange;
+    this.onProblem = onProblem;
     this.key = null; // { value, expires }
     this.pending = null; // { id, code, name, decided: Promise<device | null>, decide }
     let saved = [];
@@ -83,7 +85,7 @@ export class Devices {
       this.#save();
       return { device: known };
     }
-    if (typeof msg.key !== 'string' || !this.key || Date.now() > this.key.expires || this.pending || !same(msg.key, this.key.value)) return null;
+    if (typeof msg.key !== 'string' || !ONE_TIME_KEY.test(msg.key) || !this.key || Date.now() > this.key.expires || this.pending || !same(msg.key, this.key.value)) return null;
     this.key = null; // used once
     const pending = { id: randomBytes(16).toString('base64url'), code: String(randomInt(0, 1_000_000)).padStart(6, '0'), name: deviceName(ua) };
     pending.decided = new Promise((resolve) => {
@@ -120,7 +122,19 @@ export class Devices {
     this.onChange();
   }
 
+  // Written beside it and then renamed, so a full disk never leaves half a list. When it fails, a removed device
+  // would be back after a restart: the player is told, and it is tried again until it works.
   #save() {
-    writeFileSync(this.file, JSON.stringify(this.saved, null, 2), { mode: 0o600 });
+    try {
+      writeFileSync(`${this.file}.part`, JSON.stringify(this.saved, null, 2), { mode: 0o600 });
+      renameSync(`${this.file}.part`, this.file);
+      clearInterval(this.retry);
+      this.retry = null;
+    } catch (err) {
+      if (this.retry) return;
+      this.retry = setInterval(() => this.#save(), 3000);
+      this.retry.unref();
+      this.onProblem(`Your list of devices could not be saved (${err.code ?? err.message}). Until it is, a device you remove could be back after a restart.`);
+    }
   }
 }

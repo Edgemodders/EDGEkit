@@ -4,7 +4,8 @@
 // C# 5 on .NET Framework 4.8, which Windows 10 and 11 have: tools/build-tray.mjs compiles it with Windows' own csc.exe.
 // Beside EDGEkitRemote.exe: agent.mjs and its files, and server\ (the editor's server, with the node.exe that runs both).
 //   EDGEkitRemote.exe [a link of ours]     opens the window. A link can do only that: never turn it on, never allow.
-//   --server <folder> --agent-args "<...>" for tests
+//   A test build (TEST) also takes --server <folder> --agent-args "<...>"; the released one reads no argument at all,
+//   because a link may hold anything.
 using System;
 using System.Collections.Generic;
 using System.Diagnostics;
@@ -15,6 +16,7 @@ using System.Reflection;
 using System.Runtime.InteropServices;
 using System.Security.Principal;
 using System.Text;
+using System.Text.RegularExpressions;
 using System.Threading;
 using System.Web.Script.Serialization;
 using System.Windows.Forms;
@@ -203,6 +205,7 @@ sealed class MainWindow : Form
 	readonly string server, agentFile, more;
 	readonly NotifyIcon tray;
 	readonly Label status = Look.Label("Off", 11f, Look.Text);
+	readonly Label problem = Look.Label("", 10f, Look.Red);
 	readonly Label about = Look.Label("Use EDGEkit on this PC from another device's browser.\n\nWhile it is on, a device you allow can do anything you can do on this PC, so allow only your own. Each new device needs the code shown here and your Allow.\n\nThe first time, it gets Cloudflare's tunnel program (cloudflared, 53 MB) from Cloudflare's GitHub page. What you see and type passes through Cloudflare, which could read it.", 9.5f, Look.Dim);
 	readonly Button power, connect, local, copy;
 	string link;
@@ -218,26 +221,31 @@ sealed class MainWindow : Form
 	string state = "off";
 	AskWindow ask;
 	string askId;
-	HashSet<string> connected = new HashSet<string>();
 
 	public MainWindow(string[] args)
 	{
 		var here = Path.GetDirectoryName(Application.ExecutablePath);
+		server = Path.Combine(here, "server");
+		more = "";
+#if TEST
 		Func<string, string, string> opt = delegate(string name, string otherwise) { int i = Array.IndexOf(args, name); return i >= 0 && i + 1 < args.Length ? args[i + 1] : otherwise; };
-		server = opt("--server", Path.Combine(here, "server"));
-		more = opt("--agent-args", "");
+		server = opt("--server", server);
+		more = opt("--agent-args", more);
+#endif
 		agentFile = Path.Combine(here, "agent.mjs");
 
 		Look.Window(this, "EDGEkit Remote");
 		power = Look.Button("Turn on", Look.Yellow, delegate { if (agent == null) TurnOn(); else TurnOff("Off"); });
 		connect = Look.Button("Connect a device", Look.Cyan, delegate { Tell(new { t = "code" }); });
 		local = Look.Button("Open in this PC's browser", Look.Text, delegate { Tell(new { t = "local" }); });
-		copy = Look.Button("Copy the link instead", Look.Text, delegate { if (link != null) Clipboard.SetText(link); });
+		copy = Look.Button("Copy the link instead", Look.Text, delegate { if (link != null) Copy(link); });
 		var all = Look.Stack(FlowDirection.TopDown);
 		all.Padding = Look.Pad(22, 18, 22, 14);
 		all.MinimumSize = new Size(Look.Wide, 0);
 		all.Controls.Add(Look.Label("EDGEkit Remote", 16f, Look.Yellow, true));
 		all.Controls.Add(status);
+		problem.Visible = false;
+		all.Controls.Add(problem);
 		all.Controls.Add(about);
 		code.Controls.Add(qr);
 		code.Controls.Add(qrText);
@@ -313,7 +321,7 @@ sealed class MainWindow : Form
 		state = "off";
 		Withdraw();
 		NoCode();
-		connected.Clear();
+		problem.Visible = false;
 		Draw(why, new object[0]);
 		if (old != null) old.Stop();
 	}
@@ -328,7 +336,14 @@ sealed class MainWindow : Form
 				state = Str(m, "status");
 				var list = ((System.Collections.IEnumerable)m["devices"]).Cast<object>().ToArray();
 				Draw(Str(m, "text"), list);
-				Greet(list);
+				break;
+			case "entered": // nobody signs in silently
+				tray.ShowBalloonTip(5000, "EDGEkit Remote", Str(m, "name") + " is connected to this PC.", ToolTipIcon.None);
+				break;
+			case "problem":
+				problem.Text = Str(m, "text");
+				problem.Visible = true;
+				tray.ShowBalloonTip(8000, "EDGEkit Remote", problem.Text, ToolTipIcon.Warning);
 				break;
 			case "pending":
 				Withdraw();
@@ -350,9 +365,20 @@ sealed class MainWindow : Form
 				break;
 			case "open":
 				var url = Str(m, "url");
-				if (url != null && url.StartsWith("http://127.0.0.1:", StringComparison.Ordinal)) Process.Start(url);
+				if (url != null && Regex.IsMatch(url, "^http://[a-z0-9]+\\.localhost:[0-9]+/-edgekit/enter#[A-Za-z0-9_-]+\\z")) Process.Start(url);
 				break;
 		}
+	}
+
+	// The link lets a new device ask: Windows is told to keep it out of the clipboard's history and its cloud.
+	static void Copy(string text)
+	{
+		var data = new DataObject();
+		data.SetText(text);
+		data.SetData("ExcludeClipboardContentFromMonitorProcessing", new MemoryStream(new byte[4]));
+		data.SetData("CanIncludeInClipboardHistory", new MemoryStream(new byte[4]));
+		data.SetData("CanUploadToCloudClipboard", new MemoryStream(new byte[4]));
+		try { Clipboard.SetDataObject(data, true); } catch (ExternalException) { } // another program holds it: press again
 	}
 
 	void Withdraw() { askId = null; var old = ask; ask = null; if (old != null && !old.IsDisposed) old.Withdraw(); }
@@ -365,18 +391,6 @@ sealed class MainWindow : Form
 	}
 
 	void NoCode() { countdown.Stop(); code.Visible = false; qr.Rows = null; link = null; connect.Text = "Connect a device"; }
-
-	// A device that connects is never silent.
-	void Greet(object[] list)
-	{
-		var now = new HashSet<string>();
-		foreach (var d in list.Cast<Dictionary<string, object>>()) if ((bool)d["connected"])
-		{
-			now.Add(Str(d, "id"));
-			if (!connected.Contains(Str(d, "id"))) tray.ShowBalloonTip(5000, "EDGEkit Remote", Str(d, "name") + " is connected to this PC.", ToolTipIcon.None);
-		}
-		connected = now;
-	}
 
 	void Draw(string text, object[] list)
 	{
@@ -397,13 +411,13 @@ sealed class MainWindow : Form
 		{
 			var id = Str(d, "id");
 			var name = Str(d, "name");
-			bool live = (bool)d["connected"];
+			bool live = (bool)d["live"], signedIn = (bool)d["signedIn"];
 			DateTime seen;
-			var when = live ? "connected now" : DateTime.TryParse(Str(d, "lastSeen"), out seen) ? "last here " + seen.ToLocalTime().ToString("g") : "";
-			devices.Controls.Add(Look.Label(name + ", " + when, 10f, live ? Look.Cyan : Look.Text));
+			var when = live ? "connected now" : signedIn ? "signed in" : DateTime.TryParse(Str(d, "lastSeen"), out seen) ? "last here " + seen.ToLocalTime().ToString("g") : "";
+			devices.Controls.Add(Look.Label(name + ", " + when, 10f, signedIn ? Look.Cyan : Look.Text));
 			var row = Look.Stack(FlowDirection.LeftToRight);
-			if (live) row.Controls.Add(Look.Button("Disconnect", Look.Text, delegate { Tell(new { t = "disconnect", id = id }); }));
-			row.Controls.Add(Look.Button("Remove", Look.Red, delegate { Tell(new { t = "forget", id = id }); }));
+			if (signedIn) row.Controls.Add(Look.Button("Disconnect", Look.Text, delegate { Tell(new { t = "disconnect", id = id }); }));
+			if (id != "local") row.Controls.Add(Look.Button("Remove", Look.Red, delegate { Tell(new { t = "forget", id = id }); }));
 			devices.Controls.Add(row);
 		}
 		ResumeLayout(true);

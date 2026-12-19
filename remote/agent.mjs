@@ -4,8 +4,10 @@
 //   node agent.mjs <server folder> [--data <folder>] [--settings <desktop settings.json>] [--folder <dir>] [--local]
 // In:  { t: 'code' } a new QR code; { t: 'decide', id, yes }; { t: 'local' } open in this PC's browser;
 //      { t: 'disconnect', id }; { t: 'forget', id }; { t: 'off' }
-// Out: { t: 'state', status, text, devices: [{ id, name, lastSeen, connected }] }; { t: 'pending', id, code, name }
-//      or { t: 'pending', id: null }; { t: 'code', link, rows, seconds }; { t: 'open', url }; { t: 'log', text }
+// Out: { t: 'state', status, text, devices: [{ id, name, lastSeen, signedIn, live }] } (this PC's own browser has the
+//      id 'local'); { t: 'entered', name } each time someone signs in; { t: 'pending', id, code, name } or
+//      { t: 'pending', id: null }; { t: 'code', link, rows, seconds }; { t: 'open', url }; { t: 'problem', text };
+//      { t: 'log', text }
 // --local: no tunnel, this PC only. --test-tunnel <workbench host>,<webviews host>: stands in for the tunnels in tests.
 import { homedir } from 'node:os';
 import { join, resolve } from 'node:path';
@@ -38,14 +40,15 @@ let tunnels = [];
 let address = null;
 let stopping = false;
 
-const devices = new Devices({ dataDir: join(data, 'remote'), onChange: () => { pendingChanged(); changed(); } });
+const devices = new Devices({ dataDir: join(data, 'remote'), onChange: () => { pendingChanged(); changed(); }, onProblem: (text) => say({ t: 'problem', text }) });
 function pendingChanged() {
   const p = devices.pending;
   say(p ? { t: 'pending', id: p.id, code: p.code, name: p.name } : { t: 'pending', id: null });
 }
 function changed() {
-  const on = new Set((gate?.connected() ?? []).map((d) => d.id));
-  say({ t: 'state', status, text, here: on.has('local'), devices: devices.saved.map((d) => ({ id: d.id, name: d.name, lastSeen: d.lastSeen, connected: on.has(d.id) })) });
+  const on = new Map((gate?.signedIn() ?? []).map((d) => [d.id, d]));
+  const here = on.has('local') ? [{ id: 'local', name: "This PC's browser", lastSeen: new Date().toISOString() }] : [];
+  say({ t: 'state', status, text, devices: [...here, ...devices.saved].map((d) => ({ id: d.id, name: d.name, lastSeen: d.lastSeen, signedIn: on.has(d.id), live: on.get(d.id)?.live === true })) });
 }
 const now = (s, t) => { status = s; text = t; changed(); };
 
@@ -95,13 +98,16 @@ createInterface({ input: process.stdin }).on('line', (line) => {
   else if (m.t === 'code') newCode();
   else if (m.t === 'local' && gate) say({ t: 'open', url: gate.localLink() });
   else if (m.t === 'disconnect') gate?.disconnect(m.id);
-  else if (m.t === 'forget') { devices.forget(m.id); gate?.disconnect(m.id); }
+  else if (m.t === 'forget') { gate?.disconnect(m.id); devices.forget(m.id); gate?.disconnect(m.id); }
 }).on('close', () => stop());
+
+// Anything unforeseen ends it: off, never half on.
+process.on('uncaughtException', (err) => { log(err.stack); stop(`It stopped by itself: ${err.message}`); });
 
 try {
   changed();
   running = await startServer({ server, data, settings: opt('settings', desktopSettings()), folder: opt('folder'), onExit: () => stop("The editor's server stopped.") });
-  gate = await startGate({ server, serverPort: running.port, serverToken: running.token, devices, loaderOrigin, onChange: changed, log, refusePause: Number(opt('refuse-pause', 1000)), port: Number(opt('port', 0)), webviewPort: Number(opt('webview-port', 0)) });
+  gate = await startGate({ server, serverPort: running.port, serverToken: running.token, devices, loaderOrigin, onChange: changed, onEnter: (d) => say({ t: 'entered', name: d.name }), log, refusePause: Number(opt('refuse-pause', 1000)), port: Number(opt('port', 0)), webviewPort: Number(opt('webview-port', 0)) });
   if (localOnly) now('on', 'On, on this PC only');
   else {
     const [workbench, webviews] = await openTunnels();

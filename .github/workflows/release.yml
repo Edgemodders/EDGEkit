@@ -231,13 +231,25 @@ jobs:
       - name: Check the server
         run: node tools/check-server.mjs
 
+      # EDGEkit Remote: the tray program and the agent, with the server inside (design, "R1 as built").
+      - name: Build the tray program
+        run: |
+          npm ci --prefix remote --ignore-scripts
+          if ($LASTEXITCODE) { exit 1 }
+          node tools/build-tray.mjs build/EDGEkitRemote
+          if ($LASTEXITCODE) { exit 1 }
+          Move-Item build/vscode-reh-web-win32-x64 build/EDGEkitRemote/server
+
+      - name: Test the gatekeeper
+        run: node tools/gate-test.mjs "$env:RUNNER_TEMP/gate"
+
       - name: Pack it
-        run: tar.exe -a -c -f edgekit-server.zip -C build vscode-reh-web-win32-x64
+        run: tar.exe -a -c -f EDGEkitRemote.zip -C build EDGEkitRemote
 
       - uses: actions/upload-artifact@v4
         with:
-          name: edgekit-server
-          path: edgekit-server.zip
+          name: EDGEkitRemote
+          path: EDGEkitRemote.zip
           compression-level: 0
           if-no-files-found: error
           retention-days: 30
