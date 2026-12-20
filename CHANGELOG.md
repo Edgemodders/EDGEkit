@@ -6,8 +6,15 @@ How it is kept (the Edgemodders changelog convention, EDGEkit #4): a section per
 
 ## Unreleased
 
+**New**
+
+- EDGEanim 0.1.0 is built in: the animation maker. Make and edit animations for your mods on a body in 3D with a timeline, from scratch, from a GLB, from the game's own or from your words, and two people moving together. It works over REDcode's animation editor.
+- EDGEfx 0.1.0 is built in: the effects editor. Find the game's sparks, fire, smoke and the rest, make a copy or a new one, change its size, colour and pictures in plain terms, and play it in the running game. It works with REDcode.
+
 **Changed**
 
+- The built-in extensions are brought up to their latest releases: REDcode for Cyberpunk 2077 0.10.20 (was 0.10.18), EDGEdeck 0.37.0 (was 0.36.0), EDGEmat 0.5.0 (was 0.3.4), EDGEwave 0.5.0 (was 0.3.0), REDsave 0.2.0 (was 0.1.1) and EDGEhack 0.1.5 (was 0.1.3). Each one's changelog has the details. EDGEanim and EDGEfx need REDcode 0.10.20.
+- The Welcome page's step about the EDGE tools names EDGEanim and EDGEfx.
 - The first time you open a folder, EDGEkit asks whether you trust its authors. Before, it opened the folder in Restricted Mode without a word, which keeps the EDGE tools off until you press a button in the status bar.
 
 **Other**

@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="docs/assets/brand/banner.png" alt="EDGEkit: one editor for Cyberpunk 2077 modding, every EDGE tool built in, AI included. Built on Code - OSS, bundles REDcode and 8 more EDGE tools, extensions from Open VSX." width="100%">
+  <img src="docs/assets/brand/banner.png" alt="EDGEkit: one editor for Cyberpunk 2077 modding, every EDGE tool built in, AI included. Built on Code - OSS, bundles REDcode and 10 more EDGE tools, extensions from Open VSX." width="100%">
 </p>
 
 <p align="center">
@@ -10,7 +10,7 @@
   <a href="LICENSE"><img src="docs/assets/brand/badges/license.svg" alt="license: MIT"></a>
 </p>
 
-The Edgemodders editor: a build of Code - OSS, the open-source core of VS Code, with Edgemodders branding and the EDGE extensions built in. Install one app and get [REDcode](https://github.com/Edgemodders/REDcode) (the game's files, WolvenKit projects, the TweakDB), [EDGEdeck](https://github.com/Edgemodders/EDGEdeck) (the mod manager), [EDGEmat](https://github.com/Edgemodders/EDGEmat) (materials), [EDGEwave](https://github.com/Edgemodders/EDGEwave) (sounds), [REDsave](https://github.com/Edgemodders/REDsave) (saves), [EDGEquest](https://github.com/Edgemodders/EDGEquest) (quests), [EDGEhack](https://github.com/Edgemodders/EDGEhack) (quickhacks), [EDGEfab](https://github.com/Edgemodders/EDGEfab) (props from 3D models), [EDGEmap](https://github.com/Edgemodders/EDGEmap) (city maps), Redscript IDE and the REDnode HUD theme, with more extensions from [Open VSX](https://open-vsx.org/). Claude Code installs on the first start.
+The Edgemodders editor: a build of Code - OSS, the open-source core of VS Code, with Edgemodders branding and the EDGE extensions built in. Install one app and get [REDcode](https://github.com/Edgemodders/REDcode) (the game's files, WolvenKit projects, the TweakDB), [EDGEdeck](https://github.com/Edgemodders/EDGEdeck) (the mod manager), [EDGEmat](https://github.com/Edgemodders/EDGEmat) (materials), [EDGEwave](https://github.com/Edgemodders/EDGEwave) (sounds), [REDsave](https://github.com/Edgemodders/REDsave) (saves), [EDGEquest](https://github.com/Edgemodders/EDGEquest) (quests), [EDGEhack](https://github.com/Edgemodders/EDGEhack) (quickhacks), [EDGEfab](https://github.com/Edgemodders/EDGEfab) (props from 3D models), [EDGEmap](https://github.com/Edgemodders/EDGEmap) (city maps), [EDGEanim](https://github.com/Edgemodders/REDcode/tree/main/extensions/edgeanim) (animations), [EDGEfx](https://github.com/Edgemodders/EDGEfx) (effects), Redscript IDE and the REDnode HUD theme, with more extensions from [Open VSX](https://open-vsx.org/). Claude Code installs on the first start.
 
 **[Download EDGEkit](https://github.com/Edgemodders/EDGEkit/releases/latest)** &middot; **[Read the docs](https://edgemodders.github.io/EDGEkit/)** &middot; [Changelog](CHANGELOG.md) &middot; [Design](docs/design.md) &middot; [Dev setup](docs/dev-setup.md)
 

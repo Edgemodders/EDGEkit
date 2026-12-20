@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.9.0
+
+- Adds EDGEanim (`edgemodders.edgeanim`), the animation maker: animations for your mods on a body in 3D with a timeline, over REDcode. For Windows x64, on the Marketplace and Open VSX.
+- Adds EDGEfx (`edgemodders.edgefx`), the effects editor: the game's sparks, fire and smoke, copied or new, changed in plain terms and played in the running game. Works with REDcode. On the Marketplace and Open VSX.
+
 ## 0.8.0
 
 - Adds EDGEmap (`edgemodders.edgemap`), the map maker: a new city map for the game from models, markers, districts and gangs, baked into a mod. On the Marketplace and Open VSX. In early development.
