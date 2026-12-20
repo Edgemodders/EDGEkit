@@ -6,6 +6,16 @@ How it is kept (the Edgemodders changelog convention, EDGEkit #4): a section per
 
 ## Unreleased
 
+## 1.143.4 (2026-12-20)
+
+<!-- nexus
+New: EDGEfx built in, the effects editor: the game's sparks, fire and smoke, changed and played in the game
+Changed: Every built-in extension brought up to its latest release
+Changed: The first time you open a folder, EDGEkit asks whether you trust its authors
+-->
+
+A preview, for Windows x64.
+
 **New**
 
 - EDGEanim 0.1.0 is built in: the animation maker. Make and edit animations for your mods on a body in 3D with a timeline, from scratch, from a GLB, from the game's own or from your words (with a key of your own), and two people moving together. It works over REDcode's animation editor.
