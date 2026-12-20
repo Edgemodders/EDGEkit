@@ -115,7 +115,12 @@ function noticeFor(e, dir, version) {
   const files = readdirSync(dir);
   const pick = (re) => files.filter((f) => re.test(f)).map((f) => readFileSync(join(dir, f), 'utf8').trim());
   const license = pick(/^licen[sc]e(\.(md|txt))?$/i);
-  const thirdParty = pick(/^third[-_ ]?party[-_ ]?notices(\.(md|txt))?$/i);
+  // Third-party notices at the top, and in dist/ and dist/mcp/ (EDGEfx keeps its own and its MCP server's there).
+  const notices = /^third[-_ ]?party[-_ ]?notices(\.(md|txt))?$/i;
+  const thirdParty = ['', 'dist', join('dist', 'mcp')].flatMap((sub) => {
+    const d = join(dir, sub);
+    return existsSync(d) ? readdirSync(d).filter((f) => notices.test(f)).map((f) => readFileSync(join(d, f), 'utf8').trim()) : [];
+  });
   if (!license.length) throw new Error(`${e.id} ${version} ships no LICENSE file; add its license to the notices by hand.`);
   return [
     '='.repeat(80),

@@ -448,6 +448,7 @@ These are requests to the extensions' own repos (extensions stay in their own re
 | EDGEdeck | A `linux-x64` build on Open VSX. REDbridge as REDcode (`bridgeInstall.ts`, `bridgeClient.ts`, `edgedeck.bridgePath`). The game through Steam's `libraryfolders.vdf` (`~/.local/share/Steam`, `~/.steam/steam`, Flatpak Steam's `~/.var/app/com.valvesoftware.Steam/.local/share/Steam`), not the registry. A Linux 7-Zip (`7zip-bin`'s) or `7z` on the PATH. The game's version read from its PE file in JavaScript, not PowerShell; the running check with `pgrep`; hard links compared by device, not drive letter. A check for the Steam launch option `WINEDLLOVERRIDES="winmm,version=n,b" %command%` and `vcrun2022` in the prefix, which no tool can set: show the steps. The `nxm` links on Linux (above) |
 | EDGEmat, EDGEfab | A `linux-x64` build on Open VSX, and REDbridge found as `REDbridge` on Linux |
 | EDGEwave | REDbridge found as `REDbridge` on Linux (it is universal already) |
+| EDGEanim, EDGEfx (from EDGEkit 1.143.4) | EDGEanim is published for `win32-x64` only, so a Linux build leaves it out until it has a `linux-x64` build beside REDcode's (REDcode#54). EDGEfx is universal but needs REDcode, so it starts on Linux once REDcode does |
 | EDGEchat | Its MCP servers start with `cmd /c npx ...` and `scripts/edgedeck-mcp.cmd`: POSIX launchers on Linux, and a check for Node.js, which nothing installs |
 
 ### Phases
