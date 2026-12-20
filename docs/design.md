@@ -369,7 +369,7 @@ Tested by script (`tools/server-test.mjs`, a headless Chrome, scratch folders), 
 
 ### R1 as built
 
-On the `remote` branch, 2026-12-19, not finished: the parts are built and tested on the dev PC with a stand-in for the tunnel. **Nothing has been opened to the internet yet.** The name is **EDGEkit Remote**, its program `EDGEkitRemote.exe`, its link scheme `edgekit-remote` (names proposed; the owner's to change).
+On the `remote` branch, 2026-12-19, not finished: the parts are built and tested on the dev PC with a stand-in for the tunnel, then on 2026-12-20 once through two real tunnels, at the owner's OK, for a minute, on scratch folders. The name is **EDGEkit Remote**, its program `EDGEkitRemote.exe`, its link scheme `edgekit-remote` (names proposed; the owner's to change).
 
 | Part | File | As built |
 |---|---|---|
@@ -377,7 +377,7 @@ On the `remote` branch, 2026-12-19, not finished: the parts are built and tested
 | The agent | `remote/agent.mjs` | Owns the server, the gatekeeper, the tunnels and pairing. Run by the server's own `node.exe`; talks to the tray program in lines of JSON, and stops when that goes |
 | The gatekeeper | `remote/gate.mjs` | The only thing a browser or a tunnel reaches. Without a session every page is "Not found." It adds the server's token itself, whatever the browser sends |
 | Pairing | `remote/devices.mjs` | EDGEmobile's `phones.mjs` at ca17369, for plain requests: the one-time key and Allow for a new device, a signed challenge naming the address for a known one |
-| The tunnels | `remote/tunnel.mjs` | EDGEmobile's pinned `cloudflared` and ready check; two quick tunnels, one for the workbench and one for the webviews. No keeper: the job does that. **Not run yet** |
+| The tunnels | `remote/tunnel.mjs` | EDGEmobile's pinned `cloudflared` and ready check; two quick tunnels, one for the workbench and one for the webviews. No keeper: the job does that |
 | The connecting page | `remote/loader` | For `remote.edgemodders.ai`: keeps the device's key, which no page can read, and talks only to `*.trycloudflare.com`. **Not put up yet** |
 
 How a device gets in:
@@ -395,6 +395,7 @@ A link (`edgekit-remote://`) only opens the window. It never turns anything on a
 |---|---|
 | `tools/gate-test.mjs`: who must not get in, and what the review found (also in the workflow) | 67 of 67 |
 | `tools/server-test.mjs`: the whole path in a headless Chrome, with a self-signed stand-in for Cloudflare and `remote.edgemodders.ai` | 26 of 26 |
+| `tools/server-test.mjs ... real`: the same through two real Cloudflare tunnels, with only the connecting page played on the PC; as a stranger over the internet too | 29 of 29 (2026-12-20): on in 12 s, the editor open 12 s later, the address dead once off |
 | `tools/server-test.mjs ... local`: opened on the PC, no tunnel | 14 of 14 |
 | `tools/tray-test.mjs`: the tray program's real buttons, on a hidden desktop; the QR code is read back from the picture | 17 of 17 |
 | A security review by a reader who did not write it | No way in found for a stranger. 14 findings, below |
@@ -409,7 +410,7 @@ Built whole by the Release workflow's "server" box at 64da4a2 (2026-12-19; artif
 | On this PC, another program's port on 127.0.0.1 was sent the session and the server's token (a browser shares cookies between ports) | Two random names under `.localhost`, new at each start |
 | Another program could take `localhost` on IPv6 and become the webviews' address | Both loopback addresses are taken, or it does not start |
 | A website could open the editor on a device already allowed, hold its window, and send messages into the extensions' pages | The connecting page waits for a click, and the editor's window cannot be held by the site that opened it |
-| Every webview had one origin, so a bad page in one could act as another | On this PC each has its own again. **Through the tunnels still open:** a quick tunnel has no subdomains. The owner's decision |
+| Every webview had one origin, so a bad page in one could act as another | On this PC each has its own again. **Through the tunnels still open:** a quick tunnel has no subdomains. The owner accepted it for the preview with a warning in the window (2026-12-20) |
 | A stranger could fill the list of challenges, so nobody could connect | A challenge proves itself, and there is no list |
 | A device that only read files was never announced or listed | Every sign-in gives a notice and is listed, this PC's browser too |
 | A link could have set the tray program's test options | Only a test build has them. The released one reads no argument |
@@ -424,7 +425,9 @@ Checked again the same day by the same reviewer, against the fixed code: 11 of t
 | Someone who knows the tunnel's address can crowd it with requests | A quick tunnel carries a limited number at once. Off and on gives a new address |
 | On this PC, a page of an extension that works together with another program there could get the session | The page must be told which address frames it |
 
-**Not done yet:** the license note for `qrcode-generator` (MIT; its package brings no license file); a real tunnel and the `cloudflared` download; the connecting page on its address; a phone or another PC; other browsers; the tray icon itself and its notices seen by a person (the hidden desktop has no taskbar); the link scheme's registration; its install by EDGEkit's installer; sign-ins that come back from another site (the session cookie does not go with them; GitHub's one-time code does not need it); the commands in the Command Palette; the PC asleep or offline.
+**A firewall that blocks programs by default** (the owner's does) stops `cloudflared` the first time, and the window says so: allow it, then turn it on again. One rule for each place and version.
+
+**Not done yet:** the connecting page on its address; a phone or another PC; other browsers; the tray icon itself and its notices seen by a person (the hidden desktop has no taskbar); the link scheme's registration; its install by EDGEkit's installer; sign-ins that come back from another site (the session cookie does not go with them; GitHub's one-time code does not need it); the commands in the Command Palette; the PC asleep or offline.
 
 ### Remote control: decisions
 

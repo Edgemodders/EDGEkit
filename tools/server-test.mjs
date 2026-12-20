@@ -3,9 +3,12 @@
 // Cloudflare's tunnels and remote.edgemodders.ai, and Chrome is told those names are here.
 //   node tools/server-test.mjs <this repo> <server folder> <work folder>        pairs through the stand-in tunnel
 //   node tools/server-test.mjs <this repo> <server folder> <work folder> local  opens on this PC, no tunnel
+//   node tools/server-test.mjs <this repo> <server folder> <work folder> real   opens two real Cloudflare tunnels to this
+//     PC for the test (and fetches cloudflared the first time): only with the owner's OK
 // Needs openssl (Git has it) and Chrome. The two can run at the same time, with a work folder each.
 import { execFileSync, spawn } from 'node:child_process';
-import { mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { X509Certificate, createHash } from 'node:crypto';
+import { mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { request } from 'node:http';
 import { createServer as createTls } from 'node:https';
 import net from 'node:net';
@@ -14,6 +17,7 @@ import { createInterface } from 'node:readline';
 
 const [repo, server, work, mode] = process.argv.slice(2);
 const local = mode === 'local';
+const real = mode === 'real';
 const LOADER = 'remote.edgemodders.ai';
 const TUNNEL = ['test-work-bench.trycloudflare.com', 'test-web-views.trycloudflare.com'];
 const sleep = (ms) => new Promise((f) => setTimeout(f, ms));
@@ -23,7 +27,9 @@ async function until(fn, ms = 20000) { const end = Date.now() + ms; let v; while
 const freePort = () => new Promise((done) => { const s = net.createServer().listen(0, '127.0.0.1', () => { const { port } = s.address(); s.close(() => done(port)); }); });
 
 for (const d of ['project', 'library', 'game/bin/x64']) mkdirSync(join(work, d), { recursive: true });
-for (const d of ['data', 'chrome']) rmSync(join(work, d), { recursive: true, force: true });
+rmSync(join(work, 'chrome'), { recursive: true, force: true });
+mkdirSync(join(work, 'data'), { recursive: true });
+for (const d of readdirSync(join(work, 'data'))) if (d !== 'cloudflared') rmSync(join(work, 'data', d), { recursive: true, force: true }); // the download is kept
 writeFileSync(join(work, 'project', 'hello.txt'), 'hello from the PC\n');
 const desktop = join(work, 'desktop-settings.json');
 writeFileSync(desktop, `{ // the desktop's\n  "edgedeck.libraryPath": ${JSON.stringify(join(work, 'library'))},\n  "edgedeck.gamePath": ${JSON.stringify(join(work, 'game'))},\n  "editor.fontSize": 22,\n}`);
@@ -31,9 +37,11 @@ writeFileSync(desktop, `{ // the desktop's\n  "edgedeck.libraryPath": ${JSON.str
 const ports = [await freePort(), await freePort()];
 // The stand-in: HTTPS in front, plain HTTP to the gate behind, as cloudflared does it.
 let front = null;
+let ownCertificate = '';
 if (!local) {
   const [key, cert] = ['key.pem', 'cert.pem'].map((f) => join(work, f));
   execFileSync('openssl', ['req', '-x509', '-newkey', 'ec', '-pkeyopt', 'ec_paramgen_curve:prime256v1', '-nodes', '-keyout', key, '-out', cert, '-days', '2', '-subj', '/CN=edgekit-test', '-addext', `subjectAltName=DNS:${LOADER},DNS:*.trycloudflare.com`], { stdio: 'ignore', env: { ...process.env, MSYS_NO_PATHCONV: '1' } });
+  ownCertificate = createHash('sha256').update(new X509Certificate(readFileSync(cert)).publicKey.export({ type: 'spki', format: 'der' })).digest('base64');
   const behind = (req) => ports[TUNNEL.indexOf(req.headers.host)];
   const added = (req) => ({ ...req.headers, 'cf-connecting-ip': '203.0.113.7', 'x-forwarded-for': '203.0.113.7', 'x-forwarded-proto': 'https' });
   front = createTls({ key: readFileSync(key), cert: readFileSync(cert) }, (req, res) => {
@@ -57,7 +65,7 @@ if (!local) {
 
 const started = Date.now();
 const seconds = () => `${((Date.now() - started) / 1000).toFixed(1)} s`;
-const agent = spawn(process.execPath, [join(repo, 'remote/agent.mjs'), server, '--data', join(work, 'data'), '--settings', desktop, '--folder', join(work, 'project'), '--port', String(ports[0]), '--webview-port', String(ports[1]), ...(local ? ['--local'] : ['--test-tunnel', TUNNEL.join(',')])], { stdio: ['pipe', 'pipe', 'pipe'] });
+const agent = spawn(process.execPath, [join(repo, 'remote/agent.mjs'), server, '--data', join(work, 'data'), '--settings', desktop, '--folder', join(work, 'project'), '--port', String(ports[0]), '--webview-port', String(ports[1]), ...(local ? ['--local'] : real ? [] : ['--test-tunnel', TUNNEL.join(',')])], { stdio: ['pipe', 'pipe', 'pipe'] });
 const heard = {}; // the last message of each kind
 let trouble = '';
 createInterface({ input: agent.stdout }).on('line', (l) => { const m = JSON.parse(l); heard[m.t] = m; if (m.t === 'log') trouble += `${m.text}\n`; });
@@ -65,16 +73,27 @@ agent.stderr.on('data', (d) => { trouble += d; });
 const tell = (m) => agent.stdin.write(`${JSON.stringify(m)}\n`);
 let chrome;
 try {
-  await until(() => ['on', 'off'].includes(heard.state?.status), 40000);
+  await until(() => ['on', 'off'].includes(heard.state?.status), real ? 110_000 : 40_000);
   if (heard.state?.status !== 'on') throw new Error(`not on: ${JSON.stringify(heard.state)} ${trouble.slice(-600)}`);
   check('the agent turns on', true, `${seconds()}; ${heard.state.text}`);
   const netstat = execFileSync('netstat', ['-ano'], { encoding: 'utf8' }).split('\n').filter((l) => /LISTENING/.test(l) && ports.some((p) => l.includes(`:${p} `)));
+  if (real) {
+    const names = [...trouble.matchAll(/tunnel ready: https:\/\/(\S+)/g)].map((m) => m[1]);
+    TUNNEL.splice(0, 2, ...names);
+    // As a stranger who knows both addresses, over the internet.
+    const ask = (host, path, options = {}) => fetch(`https://${host}${path}`, { redirect: 'manual', ...options }).then(async (r) => ({ code: r.status, text: (await r.text()).slice(0, 80) }), (e) => ({ code: 0, text: e.cause?.code ?? e.message }));
+    await until(async () => (await ask(names[0], '/')).code === 404, 15000);
+    const strange = await Promise.all([ask(names[0], '/'), ask(names[0], '/version'), ask(names[0], '/', { headers: { cookie: '__Host-edgekit=x; vscode-tkn=x' } }), ask(names[0], '/vscode-remote-resource?path=/c:/Windows/win.ini'), ask(names[0], '/-edgekit/challenge', { method: 'POST', headers: { 'content-type': 'application/json', origin: 'https://evil.example' }, body: '{}' })]);
+    check('a stranger gets nothing from the real address', names.length === 2 && strange.every((r) => r.code === 404 && r.text === 'Not found.'), strange.map((r) => `${r.code} ${r.text}`).join(' | '));
+    const odd = await Promise.all(['//', '//x:y/', '/..%2f..%2fproduct.json', '/index.html'].map((p) => ask(names[1], p)));
+    check('nor from the webviews address, whatever they ask', odd.slice(0, 3).every((r) => r.code >= 400 || r.code === 0) && odd[3].code === 200 && (await ask(names[1], '/index.html')).code === 200, odd.map((r) => r.code).join(', '));
+  }
   check('only this PC can reach it directly', netstat.length >= 2 && netstat.every((l) => /(127\.0\.0\.1|\[::1\]):/.test(l)), netstat.map((l) => l.trim().split(/\s+/)[1]).join(', '));
   let origin = `https://${TUNNEL[0]}`;
 
   const debug = await freePort();
   chrome = spawn('C:/Program Files/Google/Chrome/Application/chrome.exe', ['--headless=new', `--remote-debugging-port=${debug}`, `--user-data-dir=${join(work, 'chrome')}`, '--no-first-run', '--disable-background-networking', '--window-size=1500,1250',
-    ...(front ? [`--host-resolver-rules=MAP ${LOADER}:443 127.0.0.1:${front.address().port},MAP *.trycloudflare.com:443 127.0.0.1:${front.address().port}`, '--ignore-certificate-errors'] : []), 'about:blank'], { stdio: 'ignore' });
+    ...(front ? [`--host-resolver-rules=MAP ${LOADER}:443 127.0.0.1:${front.address().port}${real ? '' : `,MAP *.trycloudflare.com:443 127.0.0.1:${front.address().port}`}`, real ? `--ignore-certificate-errors-spki-list=${ownCertificate}` : '--ignore-certificate-errors'] : []), 'about:blank'], { stdio: 'ignore' });
   const page = await until(async () => (await (await fetch(`http://127.0.0.1:${debug}/json`)).json()).find((t) => t.type === 'page'));
   const ws = new WebSocket(page.webSocketDebuggerUrl);
   await new Promise((f) => { ws.onopen = f; });
@@ -111,7 +130,7 @@ try {
     // As a player would: a code on the PC, the link in the browser, the same six digits on both, Deny, then Allow.
     const code = async () => { delete heard.code; tell({ t: 'code' }); return (await until(() => heard.code, 5000)); };
     const qr = await code();
-    check('the QR code', qr.rows.length >= 33 && qr.rows.every((r) => r.length === qr.rows.length) && qr.link.startsWith(`https://${LOADER}/#test-work-bench.`), `${qr.rows.length} squares wide, good for ${qr.seconds} s`);
+    check('the QR code', qr.rows.length >= 33 && qr.rows.every((r) => r.length === qr.rows.length) && qr.link.startsWith(`https://${LOADER}/#${TUNNEL[0].split('.')[0]}.`), `${qr.rows.length} squares wide, good for ${qr.seconds} s`);
     await connect(qr.link, true);
     await until(() => heard.pending?.id, 8000);
     const digits = heard.pending?.code;
@@ -206,6 +225,7 @@ try {
   await sleep(3000);
   const left = processes().filter((p) => mine.some((m) => m.ProcessId === p.ProcessId && m.Start === p.Start));
   const open = execFileSync('netstat', ['-ano'], { encoding: 'utf8' }).split('\n').filter((l) => /LISTENING/.test(l) && ports.some((p) => l.includes(`:${p} `)));
+  if (real) { const gone = await until(() => fetch(`https://${TUNNEL[0]}/`).then((r) => r.status >= 500 && `answers ${r.status} from Cloudflare`, (e) => e.cause?.code ?? 'no answer'), 10000); check('the public address is dead', !!gone, gone); }
   check('Off: nothing is left running or listening', agent.exitCode === 0 && mine.length > 2 && !left.length && !open.length, `${mine.length} processes before (${[...new Set(mine.map((p) => p.Name))].join(', ')}), ${left.length} after${left.length ? `: ${left.map((p) => p.Name).join(', ')}` : ''}; ${open.length} ports open`);
 } catch (e) { check('the run', false, `${e.stack}\n${trouble.slice(-800)}`); } finally {
   chrome?.kill();

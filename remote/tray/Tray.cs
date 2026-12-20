@@ -207,6 +207,8 @@ sealed class MainWindow : Form
 	readonly Label status = Look.Label("Off", 11f, Look.Text);
 	readonly Label problem = Look.Label("", 10f, Look.Red);
 	readonly Label about = Look.Label("Use EDGEkit on this PC from another device's browser.\n\nWhile it is on, a device you allow can do anything you can do on this PC, so allow only your own. Each new device needs the code shown here and your Allow.\n\nThe first time, it gets Cloudflare's tunnel program (cloudflared, 53 MB) from Cloudflare's GitHub page. What you see and type passes through Cloudflare, which could read it.", 9.5f, Look.Dim);
+	// The owner accepted this for the preview with this warning (2026-12-20; design, "R1 as built", what is left).
+	readonly Label warning = Look.Label("Preview: on the other device, the pages of all the EDGE tools share one web address. A harmful mod file or web page that got its own code running inside one tool could read the others and press their buttons. Open only files you trust.", 9.5f, Look.Yellow);
 	readonly Button power, connect, local, copy;
 	string link;
 	readonly FlowLayoutPanel code = Look.Stack(FlowDirection.TopDown); // the QR code, its text and its button
@@ -247,6 +249,7 @@ sealed class MainWindow : Form
 		problem.Visible = false;
 		all.Controls.Add(problem);
 		all.Controls.Add(about);
+		all.Controls.Add(warning);
 		code.Controls.Add(qr);
 		code.Controls.Add(qrText);
 		code.Controls.Add(copy);
@@ -399,6 +402,7 @@ sealed class MainWindow : Form
 		status.Text = text;
 		status.ForeColor = on ? Look.Cyan : Look.Text;
 		about.Visible = agent == null;
+		warning.Visible = agent == null;
 		power.Text = agent == null ? "Turn on" : "Turn off";
 		connect.Visible = on;
 		local.Visible = on;
