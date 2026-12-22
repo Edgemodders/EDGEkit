@@ -6,6 +6,10 @@ How it is kept (the Edgemodders changelog convention, EDGEkit #4): a section per
 
 ## Unreleased
 
+**New**
+
+- The EDGE tools can put buttons in their side bar's top header, such as a book that opens a tool's wiki front page. VS Code allows that only for extensions with a single view. Each tool adds its own buttons in its next release.
+
 ## 1.143.4 (2026-12-20)
 
 <!-- nexus

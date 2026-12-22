@@ -52,6 +52,20 @@ const edits = [
     to: 'verifySignature = isBoolean(value) ? value : false;',
   },
   {
+    // The EDGE tools' top header (design, "The tools' top header"; the owner, 2026-12-21). Upstream lets the proposed
+    // menu viewContainer/title add only to the Debug view's header. EDGEkit also lets an extension add to the header of
+    // a view container it contributes itself, and only there: every container its "when" names must be its own.
+    // Only extensions allowed the proposal (product.json's extensionEnabledApiProposals: the EDGE tools) get this far.
+    name: "Menus: an extension's own view container title",
+    file: 'src/vs/workbench/services/actions/common/menusExtensionPoint.ts',
+    from: "\t\t\t\tif (menu.id === MenuId.ViewContainerTitle && !menuItem.when?.includes('viewContainer == workbench.view.debug')) {\n",
+    to: "\t\t\t\t// EDGEkit: also the title of a view container the extension contributes itself (the EDGE tools' top header).\n" +
+      "\t\t\t\tconst ownViewContainers = new Set(Object.values(extension.description.contributes?.viewsContainers ?? {}).flat().map(c => `workbench.view.extension.${c.id}`));\n" +
+      "\t\t\t\tconst namedViewContainers = [...(menuItem.when ?? '').matchAll(/viewContainer\\s*==\\s*([\\w.-]+)/g)].map(m => m[1]);\n" +
+      "\t\t\t\tconst ownViewContainer = namedViewContainers.length > 0 && namedViewContainers.every(c => ownViewContainers.has(c));\n" +
+      "\t\t\t\tif (menu.id === MenuId.ViewContainerTitle && !menuItem.when?.includes('viewContainer == workbench.view.debug') && !ownViewContainer) {\n",
+  },
+  {
     // K2: the REDnode HUD theme (built in by bundle.mjs) is the default colour theme, also when
     // "follow the system's dark mode" is on. Upstream's "Dark 2026" stays its own default
     // elsewhere (its theme migration and picker), so only the settings' defaults change.
