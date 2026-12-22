@@ -11,6 +11,8 @@
     "edgemodders.edgehack",
     "edgemodders.edgefab",
     "edgemodders.edgemap",
+    "edgemodders.edgeanim",
+    "edgemodders.edgefx",
     "jac3km4.redscript-ide-vscode"
   ],
   "openvsx": [
@@ -23,6 +25,8 @@
     "edgemodders.edgequest",
     "edgemodders.edgehack",
     "edgemodders.edgefab",
-    "edgemodders.edgemap"
+    "edgemodders.edgemap",
+    "edgemodders.edgeanim",
+    "edgemodders.edgefx"
   ]
 }

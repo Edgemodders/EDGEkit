@@ -9,7 +9,7 @@
       "vsix": "dist/redcode-cyberpunk-*.vsix",
       "status": "exists",
       "builtIn": true,
-      "version": "0.10.18"
+      "version": "0.10.20"
     },
     {
       "id": "edgemodders.rednode-hud-theme",
@@ -30,7 +30,7 @@
       "vsix": "dist/edgedeck-win32-x64-*.vsix",
       "status": "exists",
       "builtIn": true,
-      "version": "0.36.0"
+      "version": "0.37.0"
     },
     {
       "id": "edgemodders.redagent",
@@ -49,7 +49,7 @@
       "vsix": "dist/edgemat-*.vsix",
       "status": "exists",
       "builtIn": true,
-      "version": "0.3.4"
+      "version": "0.5.0"
     },
     {
       "id": "edgemodders.edgewave",
@@ -59,7 +59,7 @@
       "vsix": "edgewave-*.vsix",
       "status": "exists",
       "builtIn": true,
-      "version": "0.3.0"
+      "version": "0.5.0"
     },
     {
       "id": "edgemodders.redsave",
@@ -69,7 +69,7 @@
       "vsix": "redsave-*.vsix",
       "status": "exists",
       "builtIn": true,
-      "version": "0.1.1"
+      "version": "0.2.0"
     },
     {
       "id": "edgemodders.edgequest",
@@ -89,7 +89,7 @@
       "vsix": "edgehack-*.vsix",
       "status": "exists",
       "builtIn": true,
-      "version": "0.1.3"
+      "version": "0.1.5"
     },
     {
       "id": "edgemodders.edgefab",
@@ -110,6 +110,26 @@
       "status": "exists",
       "builtIn": true,
       "version": "0.2.0"
+    },
+    {
+      "id": "edgemodders.edgeanim",
+      "from": "sibling",
+      "repo": "../REDcode",
+      "build": "npm run edgeanim:package",
+      "vsix": "dist/edgeanim-*.vsix",
+      "status": "exists",
+      "builtIn": true,
+      "version": "0.1.0"
+    },
+    {
+      "id": "edgemodders.edgefx",
+      "from": "sibling",
+      "repo": "../EDGEfx",
+      "build": "npm run package",
+      "vsix": "edgefx-*.vsix",
+      "status": "exists",
+      "builtIn": true,
+      "version": "0.1.0"
     },
     {
       "id": "jac3km4.redscript-ide-vscode",
