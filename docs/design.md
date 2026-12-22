@@ -87,6 +87,17 @@ Git submodules would also pin exact commits, but every update takes commits in t
 
 **The tools' top header** (the owner, 2026-12-21). An extension's side bar has a top header with its name. VS Code lets an extension with one view put buttons there (its view's buttons move up), but gives an extension with several views only the **...** menu. The menu for that header exists, `viewContainer/title`, behind the proposed API `contribViewContainerTitle`, which builds from the Marketplace refuse. EDGEkit allows it for the EDGE tools: `product.json`'s `extensionEnabledApiProposals` lists each EDGE extension with that proposal, and the editor takes it from there (`extensionsProposedApi.ts`: a product.json entry wins over what the extension declares). Upstream allows that menu only in the Debug view's header ("this proposed extension point is currently only for the debug view container", `menusExtensionPoint.ts`; found by testing, 2026-12-21), so `patch-upstream.mjs` also lets an extension add to the header of a view container it contributes itself, and only there: every container its `when` names must be its own (`viewContainer == workbench.view.extension.<its container id>`). The tools do not declare it in their own `package.json`, so what they publish to the Marketplace and Open VSX stays as it is; in VS Code and VSCodium the entry is ignored, with an error in the log. The first use: a book in each tool's top header to its wiki front page, beside the books on single views that open each view's page. A tool with a single view keeps its book where it is, or it would show twice (VS Code merges the two headers). `check-build.mjs` checks the list is in the app and that upstream still has the proposal.
 
+Tested 2026-12-22 on the browser build of 6b5845e (the same workbench code as the app; the app build of the same commit passed `check-build`), with a test extension whose side bar has two views: a tool on the list gets its book in its own header, with no error; an extension not on the list gets nothing, and the console says the menu is a proposed one; a tool on the list that names another container (the Explorer) gets nothing, and the console says so. 6 of 6. `vsce package` takes a `package.json` with the entry. Not tried: an upload to the Marketplace with it, and how VS Code shows the ignored entry to a user (an error in the log at least).
+
+What a tool adds (no `enabledApiProposals`):
+
+```json
+"commands": [{ "command": "redcode.openWiki", "title": "Open the REDcode Wiki", "icon": "$(book)" }],
+"menus": { "viewContainer/title": [{ "command": "redcode.openWiki", "when": "viewContainer == workbench.view.extension.redcode", "group": "navigation" }] }
+```
+
+with the command opening its wiki front page. `workbench.view.extension.` and the container id from its own `viewsContainers`; a single-view tool leaves it out.
+
 ## Release pipeline
 
 Agreed with the user on 2026-10-15: watch the extension repos, pull released extensions into the bundle, publish the extension pack, and build the editor with the extensions inside.
