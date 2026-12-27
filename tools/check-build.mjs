@@ -34,7 +34,10 @@ check(existsSync(join(app, 'ThirdPartyNotices-EDGEkit.txt')), 'ThirdPartyNotices
 check(!existsSync(join(app, 'extensions', 'copilot')), 'Copilot is in the app.');
 // The EDGE tools' top header (design, "The tools' top header"): the list is in the app, and upstream still has the proposal.
 check(product.extensionEnabledApiProposals?.['edgemodders.redcode-cyberpunk']?.includes('contribViewContainerTitle'), 'product.json does not allow the EDGE tools their top header (extensionEnabledApiProposals).');
-check(readFileSync(join(app, 'out', 'vs', 'workbench', 'workbench.desktop.main.js'), 'utf8').includes('contribViewContainerTitle'), 'The proposal contribViewContainerTitle is gone from upstream: it was renamed or made final, so the EDGE tools\' top header needs a look.');
+const workbench = readFileSync(join(app, 'out', 'vs', 'workbench', 'workbench.desktop.main.js'), 'utf8');
+check(workbench.includes('contribViewContainerTitle'), 'The proposal contribViewContainerTitle is gone from upstream: it was renamed or made final, so the EDGE tools\' top header needs a look.');
+// EDGEguide's ring and note beside a button (design, "Pointing at a button").
+check(workbench.includes('edgekit.pointAt'), 'The command edgekit.pointAt is not in the workbench (product/views/edgekitPointAt.ts).');
 check(existsSync(join(checkout, '.build', 'win32-x64', 'user-setup', 'EDGEkitSetup.exe')), 'There is no EDGEkitSetup.exe.');
 
 if (problems.length) {

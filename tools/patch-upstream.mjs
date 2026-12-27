@@ -514,6 +514,15 @@ const edits = [
       '\t\tconst cacheEntries = await fs.promises.readdir(cacheDirectory, { withFileTypes: true });\n',
   },
   {
+    // edgekit.pointAt (product/views/edgekitPointAt.ts, copied in by brand.mjs): a ring and a note beside a
+    // view's button, for EDGEguide's tours (design, "Pointing at a button"). In the common main, so the
+    // browser build (Remote control) has it too.
+    name: 'Pointing at a button: edgekit.pointAt',
+    file: 'src/vs/workbench/workbench.common.main.ts',
+    from: "import './contrib/extensions/browser/extensions.contribution.js';\n",
+    to: "import './contrib/extensions/browser/extensions.contribution.js';\nimport './browser/parts/views/edgekitPointAt.js'; // EDGEkit\n",
+  },
+  {
     // The built-in extensions' licenses and notices (bundle.mjs writes the file), shipped beside upstream's.
     name: "The built-in extensions' notices in the app",
     file: 'build/gulpfile.vscode.ts',
