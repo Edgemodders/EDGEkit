@@ -10,6 +10,7 @@ How it is kept (the Edgemodders changelog convention, EDGEkit #4): a section per
 
 - The EDGE tools can put buttons in their side bar's top header, such as a book that opens a tool's wiki front page. VS Code allows that only for extensions with a single view. Each tool adds its own buttons in its next release.
 - When Claude shows you how to do something with EDGEguide, the button to press gets a ring and a short note beside it. A button in a view's **...** menu gets the ring on the **...** button, with the item's name. Press the button, Escape or the note's × to take it away.
+- A link to the Edgemodders Discord, on the Welcome page's Learn more step and on the first page of the onboarding: ask questions, show your mods and hear what is coming.
 
 **Changed**
 

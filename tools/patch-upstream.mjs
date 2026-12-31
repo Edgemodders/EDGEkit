@@ -385,6 +385,19 @@ const edits = [
     to: "localize('onboarding.signIn.heroSubtitle', \"Sign in with GitHub to publish your mods on EDGEmods and to work with your repositories.\")",
   },
   {
+    // The Edgemodders Discord on the onboarding's first page, under the sign-in buttons (the owner, 2026-12-31).
+    // The same invite as the Welcome page's Learn more step and the Nexus page.
+    name: 'Onboarding: the Edgemodders Discord',
+    file: 'src/vs/workbench/contrib/welcomeOnboarding/browser/onboardingVariationA.ts',
+    from: "\t\tconst footer = append(wrapper, $('.onboarding-a-signin-footer'));\n",
+    to: "\t\t// EDGEkit: the Edgemodders Discord.\n" +
+      "\t\tconst community = append(contentMain, $('p.onboarding-a-signin-subtitle.onboarding-a-signin-community'));\n" +
+      "\t\tcommunity.append(localize('onboarding.signIn.edgekit.discord.prefix', \"Questions, or a mod to show? Join the \"));\n" +
+      "\t\tthis._createInlineLink(community, localize('onboarding.signIn.edgekit.discord.link', \"Edgemodders Discord\"), 'https://discord.gg/63qP3Erw43');\n" +
+      "\t\tcommunity.append(localize('onboarding.signIn.edgekit.discord.suffix', \".\"));\n\n" +
+      "\t\tconst footer = append(wrapper, $('.onboarding-a-signin-footer'));\n",
+  },
+  {
     name: 'Onboarding: the footer sign-in button',
     file: 'src/vs/workbench/contrib/welcomeOnboarding/browser/onboardingVariationA.ts',
     from: "localize('onboarding.sessions.signInNudge', \"Sign in to use GitHub Copilot\")",
