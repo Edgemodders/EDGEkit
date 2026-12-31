@@ -11,6 +11,10 @@ How it is kept (the Edgemodders changelog convention, EDGEkit #4): a section per
 - The EDGE tools can put buttons in their side bar's top header, such as a book that opens a tool's wiki front page. VS Code allows that only for extensions with a single view. Each tool adds its own buttons in its next release.
 - When Claude shows you how to do something with EDGEguide, the button to press gets a ring and a short note beside it. A button in a view's **...** menu gets the ring on the **...** button, with the item's name. Press the button, Escape or the note's × to take it away.
 
+**Changed**
+
+- The built-in extensions are brought up to their latest releases: EDGEdeck 0.37.1 (was 0.37.0), REDsave 0.3.0 (was 0.2.0) and EDGEanim 0.1.1 (was 0.1.0). Each one's changelog has the details.
+
 ## 1.143.4 (2026-12-20)
 
 <!-- nexus

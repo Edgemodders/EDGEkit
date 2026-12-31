@@ -30,7 +30,7 @@
       "vsix": "dist/edgedeck-win32-x64-*.vsix",
       "status": "exists",
       "builtIn": true,
-      "version": "0.37.0"
+      "version": "0.37.1"
     },
     {
       "id": "edgemodders.redagent",
@@ -69,7 +69,7 @@
       "vsix": "redsave-*.vsix",
       "status": "exists",
       "builtIn": true,
-      "version": "0.2.0"
+      "version": "0.3.0"
     },
     {
       "id": "edgemodders.edgequest",
@@ -119,7 +119,7 @@
       "vsix": "dist/edgeanim-*.vsix",
       "status": "exists",
       "builtIn": true,
-      "version": "0.1.0"
+      "version": "0.1.1"
     },
     {
       "id": "edgemodders.edgefx",
