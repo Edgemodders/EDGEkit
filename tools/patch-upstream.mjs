@@ -398,6 +398,18 @@ const edits = [
       "\t\tconst footer = append(wrapper, $('.onboarding-a-signin-footer'));\n",
   },
   {
+    // The Discord line's link in the link colour, as the GitHub terms below it (the browser's default blue was
+    // hard to read on the dark page; seen in the scratch check of run 53026956810, 2026-12-31).
+    name: "Onboarding: the Discord link's colour",
+    file: 'src/vs/workbench/contrib/welcomeOnboarding/browser/media/variationA.css',
+    from: '.onboarding-a-signin-disclaimer a:hover {\n\ttext-decoration: underline;\n}\n',
+    to: '.onboarding-a-signin-disclaimer a:hover {\n\ttext-decoration: underline;\n}\n\n' +
+      '/* EDGEkit: the Edgemodders Discord line under the sign-in buttons */\n' +
+      '.onboarding-a-signin-community a {\n\tcolor: var(--vscode-textLink-foreground, #3794ff);\n\ttext-decoration: none;\n}\n\n' +
+      '.onboarding-a-signin-community a:hover {\n\ttext-decoration: underline;\n}\n\n' +
+      '.onboarding-a-signin-community a:focus-visible {\n\toutline: 2px solid var(--vscode-focusBorder);\n\toutline-offset: 2px;\n\tborder-radius: 2px;\n}\n',
+  },
+  {
     name: 'Onboarding: the footer sign-in button',
     file: 'src/vs/workbench/contrib/welcomeOnboarding/browser/onboardingVariationA.ts',
     from: "localize('onboarding.sessions.signInNudge', \"Sign in to use GitHub Copilot\")",
