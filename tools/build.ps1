@@ -16,10 +16,14 @@
   Builds only Remote control's server, with its browser workbench (vscode-reh-web-win32-x64 beside the
   checkout; design, "Remote control", R0), instead of the app and its installer.
 
+.PARAMETER WithRemote
+  Builds the app with EDGEkit Remote inside (design, "R3 as built"): the server and the tray program go into the app's
+  remote folder before the installer is made, so the installer carries them.
+
 .EXAMPLE
   .\tools\build.ps1
 #>
-param([switch] $SkipFetch, [switch] $Server)
+param([switch] $SkipFetch, [switch] $Server, [switch] $WithRemote)
 
 $ErrorActionPreference = 'Stop'
 $root = Split-Path -Parent $PSScriptRoot
@@ -91,6 +95,23 @@ try {
     # per-user installer.
     npm run gulp -- vscode-win32-x64-min
     if ($LASTEXITCODE) { throw 'The Code - OSS build failed.' }
+    if ($WithRemote) {
+        # EDGEkit Remote inside the app: the server (as -Server builds it, then checked), and the tray program beside it.
+        npm run gulp -- vscode-reh-web-win32-x64-min
+        if ($LASTEXITCODE) { throw 'The server build failed.' }
+        npm run gulp -- compile-web-extensions-build
+        if ($LASTEXITCODE) { throw "Building the extensions' browser parts failed." }
+        node (Join-Path $PSScriptRoot 'server-web-parts.mjs')
+        if ($LASTEXITCODE) { throw "Adding the extensions' browser parts failed." }
+        node (Join-Path $PSScriptRoot 'check-server.mjs')
+        if ($LASTEXITCODE) { throw 'The server check failed.' }
+        npm ci --prefix (Join-Path $root 'remote') --ignore-scripts
+        if ($LASTEXITCODE) { throw "npm ci failed in EDGEkit Remote's folder." }
+        $remoteDir = Join-Path (Split-Path -Parent $vscode) 'VSCode-win32-x64\remote'
+        node (Join-Path $PSScriptRoot 'build-tray.mjs') $remoteDir
+        if ($LASTEXITCODE) { throw 'Building the tray program failed.' }
+        Move-Item (Join-Path (Split-Path -Parent $vscode) 'vscode-reh-web-win32-x64') (Join-Path $remoteDir 'server')
+    }
     npm run gulp -- vscode-win32-x64-inno-updater
     if ($LASTEXITCODE) { throw 'Adding the update helper failed.' }
     npm run gulp -- vscode-win32-x64-user-setup

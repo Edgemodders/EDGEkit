@@ -8,7 +8,7 @@
 import { execFileSync } from 'node:child_process';
 import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { appResources, checkout, root } from './checkout.mjs';
+import { appResources, builtApp, checkout, root } from './checkout.mjs';
 
 const json = (...p) => JSON.parse(readFileSync(join(...p), 'utf8'));
 const app = appResources();
@@ -35,6 +35,11 @@ check(!existsSync(join(app, 'extensions', 'copilot')), 'Copilot is in the app.')
 // The EDGE tools' top header (design, "The tools' top header"): the list is in the app, and upstream still has the proposal.
 check(product.extensionEnabledApiProposals?.['edgemodders.redcode-cyberpunk']?.includes('contribViewContainerTitle'), 'product.json does not allow the EDGE tools their top header (extensionEnabledApiProposals).');
 check(readFileSync(join(app, 'out', 'vs', 'workbench', 'workbench.desktop.main.js'), 'utf8').includes('contribViewContainerTitle'), 'The proposal contribViewContainerTitle is gone from upstream: it was renamed or made final, so the EDGE tools\' top header needs a look.');
+// EDGEkit Remote inside the app (build.ps1 -WithRemote; design, "R3 as built"): the tray program, the agent and the server,
+// and the tray program a released one, which takes no test options.
+const remote = join(builtApp, 'remote');
+for (const f of ['EDGEkitRemote.exe', 'agent.mjs', 'gate.mjs', 'ThirdPartyNotices.txt', join('server', 'node.exe'), join('server', 'product.json')]) check(existsSync(join(remote, f)), `EDGEkit Remote's ${f} is not in the app's remote folder.`);
+if (existsSync(join(remote, 'EDGEkitRemote.exe'))) check(!readFileSync(join(remote, 'EDGEkitRemote.exe')).includes(Buffer.from('--agent-args', 'utf16le')), "EDGEkit Remote's tray program is a test build.");
 check(existsSync(join(checkout, '.build', 'win32-x64', 'user-setup', 'EDGEkitSetup.exe')), 'There is no EDGEkitSetup.exe.');
 
 if (problems.length) {

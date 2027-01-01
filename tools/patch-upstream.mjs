@@ -283,6 +283,65 @@ const edits = [
     to: '#ifdef CopilotShim\n  CopilotUninstall();\n#endif\n  RemoveNexusLinks(); // EDGEkit\n  if not RegQueryStringValue({#EnvironmentRootKey}',
   },
   {
+    // EDGEkit Remote inside the app (build.ps1 -WithRemote; design, "R3 as built"): its own link, edgekit-remote://, for
+    // Open my EDGEkit on edgemods.ai. Under the user's own classes, removed on uninstall. Only when the build has it:
+    // {app}\remote, or {app}\_\remote while a Restart to Update stages the new files (they move to {app}\remote after).
+    name: 'Installer: EDGEkit Remote, its link',
+    file: 'build/win32/code.iss',
+    from: '#define SoftwareClassesRootKey "HKLM"\n#endif\n\n',
+    to: '#define SoftwareClassesRootKey "HKLM"\n#endif\n\n' +
+      '; EDGEkit: EDGEkit Remote\'s own link, edgekit-remote:// (Open my EDGEkit on edgemods.ai; design, "R3 as built")\n' +
+      'Root: {#SoftwareClassesRootKey}; Subkey: "Software\\Classes\\edgekit-remote"; ValueType: string; ValueName: ""; ValueData: "URL:EDGEkit Remote"; Flags: uninsdeletekey; Check: HasEdgekitRemote\n' +
+      'Root: {#SoftwareClassesRootKey}; Subkey: "Software\\Classes\\edgekit-remote"; ValueType: string; ValueName: "URL Protocol"; ValueData: ""; Flags: uninsdeletekey; Check: HasEdgekitRemote\n' +
+      'Root: {#SoftwareClassesRootKey}; Subkey: "Software\\Classes\\edgekit-remote\\DefaultIcon"; ValueType: string; ValueName: ""; ValueData: """{app}\\remote\\EDGEkitRemote.exe"",0"; Flags: uninsdeletekey; Check: HasEdgekitRemote\n' +
+      'Root: {#SoftwareClassesRootKey}; Subkey: "Software\\Classes\\edgekit-remote\\shell\\open\\command"; ValueType: string; ValueName: ""; ValueData: """{app}\\remote\\EDGEkitRemote.exe"" ""%1"""; Flags: uninsdeletekey; Check: HasEdgekitRemote\n\n',
+  },
+  {
+    name: 'Installer: EDGEkit Remote in the Start menu',
+    file: 'build/win32/code.iss',
+    from: "Name: \"{group}\\{#NameLong}\"; Filename: \"{app}\\{#ExeBasename}.exe\"; AppUserModelID: \"{#AppUserId}\"; Check: ShouldUpdateShortcut(ExpandConstant('{group}\\{#NameLong}.lnk'))\n",
+    to: "Name: \"{group}\\{#NameLong}\"; Filename: \"{app}\\{#ExeBasename}.exe\"; AppUserModelID: \"{#AppUserId}\"; Check: ShouldUpdateShortcut(ExpandConstant('{group}\\{#NameLong}.lnk'))\n" +
+      "Name: \"{group}\\EDGEkit Remote\"; Filename: \"{app}\\remote\\EDGEkitRemote.exe\"; Comment: \"Use EDGEkit in this PC's browser\"; Check: HasEdgekitRemote\n",
+  },
+  {
+    // A running EDGEkit Remote holds its files. An install by hand ends it first (it turns off; nothing of it is lost),
+    // and so does the uninstaller. A Restart to Update only stages the new files while EDGEkit runs, so it leaves a
+    // running EDGEkit Remote alone: an update with it running is phase R2's to make smooth.
+    name: 'Installer: EDGEkit Remote, its code',
+    file: 'build/win32/code.iss',
+    from: 'function GetDestDir(Value: string): string;\n',
+    to: [
+      '// EDGEkit: EDGEkit Remote, in the app\'s remote folder when the build has it (design, "R3 as built").',
+      'function HasEdgekitRemote(): Boolean;',
+      'begin',
+      "  Result := FileExists(ExpandConstant('{app}\\remote\\EDGEkitRemote.exe')) or FileExists(ExpandConstant('{app}\\_\\remote\\EDGEkitRemote.exe'));",
+      'end;',
+      '',
+      '// EDGEkit: ends this user\'s running EDGEkit Remote (the tray program; its job ends the server with it).',
+      'procedure StopEdgekitRemote();',
+      'var',
+      '  Code: Integer;',
+      'begin',
+      "  Exec(ExpandConstant('{sys}\\taskkill.exe'), '/F /T /IM EDGEkitRemote.exe /FI \"USERNAME eq ' + GetUserNameString() + '\"', '', SW_HIDE, ewWaitUntilTerminated, Code);",
+      'end;',
+      '',
+      'function GetDestDir(Value: string): string;',
+      '',
+    ].join('\n'),
+  },
+  {
+    name: 'Installer: EDGEkit Remote, ended before an install by hand',
+    file: 'build/win32/code.iss',
+    from: '\tStartServiceResultCode: Integer;\nbegin\n  if CurStep = ssPostInstall then\n',
+    to: '\tStartServiceResultCode: Integer;\nbegin\n  if (CurStep = ssInstall) and not IsBackgroundUpdate() then StopEdgekitRemote(); // EDGEkit\n  if CurStep = ssPostInstall then\n',
+  },
+  {
+    name: 'Installer: EDGEkit Remote, ended before uninstalling',
+    file: 'build/win32/code.iss',
+    from: '  RemoveNexusLinks(); // EDGEkit\n',
+    to: '  RemoveNexusLinks(); // EDGEkit\n  StopEdgekitRemote(); // EDGEkit\n',
+  },
+  {
     // EDGEkit has no system installer to send people to.
     name: 'Installer: the administrator warning',
     file: 'build/win32/code.iss',

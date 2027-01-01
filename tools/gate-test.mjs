@@ -2,16 +2,19 @@
 // No editor, no browser, no internet: a stand-in server behind the gate, and requests as a tunnel would pass them on.
 //   node tools/gate-test.mjs <work folder>
 import { createHash, randomBytes, webcrypto } from 'node:crypto';
-import { mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { createServer, request } from 'node:http';
 import { join } from 'node:path';
 import { Devices } from '../remote/devices.mjs';
 import { startGate } from '../remote/gate.mjs';
 
 const work = process.argv[2];
+// It clears only its own gate folder: one it makes now, or one with its mark (the owner's folder rule).
+if (existsSync(join(work, 'gate')) && !existsSync(join(work, 'gate', '.gate-test'))) throw new Error(`${join(work, 'gate')} exists and is not this test's: give another work folder`);
 rmSync(join(work, 'gate'), { recursive: true, force: true });
 const PRE = join(work, 'gate', 'server', 'out', 'vs', 'workbench', 'contrib', 'webview', 'browser', 'pre');
 mkdirSync(PRE, { recursive: true });
+writeFileSync(join(work, 'gate', '.gate-test'), 'made by tools/gate-test.mjs\n');
 // As much of upstream's webview page as webviews.mjs looks at.
 writeFileSync(join(PRE, 'index.html'), "<meta content=\"script-src 'sha256-AAAA='\"><script async type=\"module\">if (hostname === parentOriginHash || hostname.startsWith(parentOriginHash + '.')) {}</script>");
 for (const f of ['service-worker.js', 'fake.html']) writeFileSync(join(PRE, f), f);
