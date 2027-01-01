@@ -117,6 +117,8 @@ const added = [
   [join(welcome, 'edgekitWalkthrough.ts'), join(gettingStarted, 'edgekitWalkthrough.ts')],
   // The first-start installs (product.json edgekitFirstRunExtensions, such as Claude Code).
   [join(root, 'product', 'extensions', 'edgekitFirstRun.ts'), join(dirname(target), 'src', 'vs', 'workbench', 'contrib', 'extensions', 'browser', 'edgekitFirstRun.ts')],
+  // edgekit.pointAt, the ring and note EDGEguide draws beside a view's button.
+  [join(root, 'product', 'views', 'edgekitPointAt.ts'), join(dirname(target), 'src', 'vs', 'workbench', 'browser', 'parts', 'views', 'edgekitPointAt.ts')],
   ...readdirSync(join(welcome, 'media')).map((name) => [join(welcome, 'media', name), join(gettingStarted, 'media', name)]),
   ...readdirSync(join(root, 'product', 'onboarding')).map((name) => [join(root, 'product', 'onboarding', name), join(dirname(target), 'src', 'vs', 'workbench', 'contrib', 'welcomeOnboarding', 'browser', 'media', name)]),
 ];

@@ -444,6 +444,31 @@ const edits = [
     to: "localize('onboarding.signIn.heroSubtitle', \"Sign in with GitHub to publish your mods on EDGEmods and to work with your repositories.\")",
   },
   {
+    // The Edgemodders Discord on the onboarding's first page, under the sign-in buttons (the owner, 2026-12-31).
+    // The same invite as the Welcome page's Learn more step and the Nexus page.
+    name: 'Onboarding: the Edgemodders Discord',
+    file: 'src/vs/workbench/contrib/welcomeOnboarding/browser/onboardingVariationA.ts',
+    from: "\t\tconst footer = append(wrapper, $('.onboarding-a-signin-footer'));\n",
+    to: "\t\t// EDGEkit: the Edgemodders Discord.\n" +
+      "\t\tconst community = append(contentMain, $('p.onboarding-a-signin-subtitle.onboarding-a-signin-community'));\n" +
+      "\t\tcommunity.append(localize('onboarding.signIn.edgekit.discord.prefix', \"Questions, or a mod to show? Join the \"));\n" +
+      "\t\tthis._createInlineLink(community, localize('onboarding.signIn.edgekit.discord.link', \"Edgemodders Discord\"), 'https://discord.gg/63qP3Erw43');\n" +
+      "\t\tcommunity.append(localize('onboarding.signIn.edgekit.discord.suffix', \".\"));\n\n" +
+      "\t\tconst footer = append(wrapper, $('.onboarding-a-signin-footer'));\n",
+  },
+  {
+    // The Discord line's link in the link colour, as the GitHub terms below it (the browser's default blue was
+    // hard to read on the dark page; seen in the scratch check of run 53026956810, 2026-12-31).
+    name: "Onboarding: the Discord link's colour",
+    file: 'src/vs/workbench/contrib/welcomeOnboarding/browser/media/variationA.css',
+    from: '.onboarding-a-signin-disclaimer a:hover {\n\ttext-decoration: underline;\n}\n',
+    to: '.onboarding-a-signin-disclaimer a:hover {\n\ttext-decoration: underline;\n}\n\n' +
+      '/* EDGEkit: the Edgemodders Discord line under the sign-in buttons */\n' +
+      '.onboarding-a-signin-community a {\n\tcolor: var(--vscode-textLink-foreground, #3794ff);\n\ttext-decoration: none;\n}\n\n' +
+      '.onboarding-a-signin-community a:hover {\n\ttext-decoration: underline;\n}\n\n' +
+      '.onboarding-a-signin-community a:focus-visible {\n\toutline: 2px solid var(--vscode-focusBorder);\n\toutline-offset: 2px;\n\tborder-radius: 2px;\n}\n',
+  },
+  {
     name: 'Onboarding: the footer sign-in button',
     file: 'src/vs/workbench/contrib/welcomeOnboarding/browser/onboardingVariationA.ts',
     from: "localize('onboarding.sessions.signInNudge', \"Sign in to use GitHub Copilot\")",
@@ -571,6 +596,15 @@ const edits = [
       '\t\t\t}\n' +
       '\t\t}\n' +
       '\t\tconst cacheEntries = await fs.promises.readdir(cacheDirectory, { withFileTypes: true });\n',
+  },
+  {
+    // edgekit.pointAt (product/views/edgekitPointAt.ts, copied in by brand.mjs): a ring and a note beside a
+    // view's button, for EDGEguide's tours (design, "Pointing at a button"). In the common main, so the
+    // browser build (Remote control) has it too.
+    name: 'Pointing at a button: edgekit.pointAt',
+    file: 'src/vs/workbench/workbench.common.main.ts',
+    from: "import './contrib/extensions/browser/extensions.contribution.js';\n",
+    to: "import './contrib/extensions/browser/extensions.contribution.js';\nimport './browser/parts/views/edgekitPointAt.js'; // EDGEkit\n",
   },
   {
     // The built-in extensions' licenses and notices (bundle.mjs writes the file), shipped beside upstream's.

@@ -146,6 +146,16 @@ jobs:
           if-no-files-found: error
           retention-days: 30
 
+      # The app folder too on a build-only run, so a test can start the build from a scratch folder
+      # without installing it over the EDGEkit already on the PC.
+      - uses: actions/upload-artifact@v4
+        if: ${{ !inputs.release }}
+        with:
+          name: EDGEkit-app
+          path: build/VSCode-win32-x64/
+          if-no-files-found: error
+          retention-days: 7
+
       - name: GitHub release
         if: inputs.release
         env:

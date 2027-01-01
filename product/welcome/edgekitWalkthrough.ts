@@ -78,8 +78,8 @@ export const edgekitWalkthrough: BuiltinGettingStartedCategory = {
 			{
 				id: 'edgekitLearn',
 				title: localize('edgekit.walkthrough.learn.title', "Learn more"),
-				description: localize('edgekit.walkthrough.learn.description', "The EDGEkit docs say what is in it, how it is built and what comes next. The Edgemodders site has the other EDGE tools.\n{0}\n{1}", Button(localize('edgekit.walkthrough.learn.docs', "EDGEkit Docs"), 'https://edgemodders.github.io/EDGEkit/'), Button(localize('edgekit.walkthrough.learn.site', "Edgemodders"), 'https://edgemodders.ai/')),
-				completionEvents: ['onLink:https://edgemodders.github.io/EDGEkit/', 'onLink:https://edgemodders.ai/'],
+				description: localize('edgekit.walkthrough.learn.description', "The EDGEkit docs say what is in it, how it is built and what comes next. The Edgemodders site has the other EDGE tools. On the Edgemodders Discord you can ask questions, show your mods and hear what is coming.\n{0}\n{1}\n{2}", Button(localize('edgekit.walkthrough.learn.docs', "EDGEkit Docs"), 'https://edgemodders.github.io/EDGEkit/'), Button(localize('edgekit.walkthrough.learn.site', "Edgemodders"), 'https://edgemodders.ai/'), Button(localize('edgekit.walkthrough.learn.discord', "Join the Discord"), 'https://discord.gg/63qP3Erw43')),
+				completionEvents: ['onLink:https://edgemodders.github.io/EDGEkit/', 'onLink:https://edgemodders.ai/', 'onLink:https://discord.gg/63qP3Erw43'],
 				media: { type: 'svg', altText: 'The EDGEkit docs.', path: 'edgekit-learn.svg' },
 			},
 		]
