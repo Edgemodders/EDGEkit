@@ -466,7 +466,21 @@ Asked by EDGEmods' session with the owner's yes in its chat (2027-01-01; plan on
 |---|---|
 | `tools/tray-test.mjs` with the new steps (a test build writes the address to a file instead of opening the PC's browser, `EDGEKIT_REMOTE_TEST_OPENED`): the question first with Deny focused and Allow waiting, nothing running; Deny starts nothing; Allow starts it on this PC only, no device code, the one-time address answers (HTTP 200); Turn off leaves nothing | 22 of 22 (the first run stopped at an older step with no answer from the hidden desktop's helper, a stray tray program left behind and stopped; the second run passed whole) |
 
-The test now refuses a work folder that exists without its mark (the owner's folder rule). **Not done yet for R3:** the scheme's registration and the install (R1's installer steps), a release carrying it, and the owner's hand test: on the PC's own browser, edgemods.ai/editor › Open my EDGEkit › Allow at the PC › EDGEkit in the tab with the EDGE tools.
+The test now refuses a work folder that exists without its mark (the owner's folder rule).
+
+**The first release: this PC only** (the owner, 2027-01-01: EDGEkit Remote goes in the release after 1.143.5, with only Open my EDGEkit on this PC until R1's test from another device has passed). The tray program is built without `TUNNELS`: its button is **Open in this PC's browser** (no question: the PC itself pressed it), with no Turn on, no device code, no Cloudflare text and no preview warning; Open my EDGEkit's link asks as above. Test builds have the tunnels (`build-tray.mjs test`); `test-here` is the released window with the test options, and `tray-test.mjs --here-only` tests it: 11 of 11 (2027-01-01), beside 22 of 22 with the tunnels.
+
+**In EDGEkit's installer** (R1's install steps, for this):
+
+| Part | As built |
+|---|---|
+| The build | `build.ps1 -WithRemote`: after the app, the server (`vscode-reh-web-win32-x64-min`, the extensions' browser parts, `check-server.mjs`) and the released tray program go into the app's `remote` folder, before the installer is made. The Release workflow builds that way on the `remote` branch and tests the gatekeeper |
+| What the installer adds | The `remote` folder with the rest of the app; `edgekit-remote://` under the user's own classes (`HKCU\Software\Classes\edgekit-remote`, its command `"{app}\remote\EDGEkitRemote.exe" "%1"`), removed on uninstall; **EDGEkit Remote** in the Start menu. Only when the build has it (`HasEdgekitRemote`, which also sees `{app}\_\remote` while a Restart to Update stages the files) |
+| A running EDGEkit Remote | An install by hand and the uninstaller end it first (`taskkill` of this user's `EDGEkitRemote.exe`; its job ends the server). A Restart to Update stages the new files while EDGEkit runs and leaves it alone: an update with it running is R2's to make smooth |
+| What stays after uninstalling | `~/.edgekit-server`, as `%APPDATA%\EDGEkit` and `~/.edgekit` stay |
+| `check-build.mjs` | The tray program, the agent, the server and its notices are in the app's `remote` folder, and the tray program is not a test build |
+
+Nothing starts with Windows, and EDGEkit Remote stays off until the player opens it. **Not done yet for R3:** a release carrying it (the one after 1.143.5, from `main` once 1.143.5 is out and this branch is merged), EDGEkit Remote's installer on its own, and the owner's hand test: on the PC's own browser, edgemods.ai/editor › Open my EDGEkit › Allow at the PC › EDGEkit in the tab with the EDGE tools.
 
 ### Remote control: decisions
 
