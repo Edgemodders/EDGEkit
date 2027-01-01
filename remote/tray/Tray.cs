@@ -252,6 +252,15 @@ sealed class OpenWindow : Form
 
 sealed class MainWindow : Form
 {
+	// The tunnels (other devices) are in a build only with TUNNELS: the first release carries this PC only, until R1's test
+	// from another device has passed (the owner, 2027-01-01). Test builds have them.
+#if TUNNELS
+	static readonly bool Tunnels = true;
+#else
+	static readonly bool Tunnels = false;
+#endif
+	static string OffAction { get { return Tunnels ? "Turn on" : "Open in this PC's browser"; } }
+
 	readonly string server, agentFile, more;
 	readonly NotifyIcon tray;
 	readonly Label status = Look.Label("Off", 11f, Look.Text);
@@ -290,7 +299,7 @@ sealed class MainWindow : Form
 		agentFile = Path.Combine(here, "agent.mjs");
 
 		Look.Window(this, "EDGEkit Remote");
-		power = Look.Button("Turn on", Look.Yellow, delegate { if (agent == null) TurnOn(); else TurnOff("Off"); });
+		power = Look.Button(OffAction, Look.Yellow, delegate { if (agent == null) { if (Tunnels) TurnOn(); else OpenHere(); } else TurnOff("Off"); });
 		connect = Look.Button("Connect a device", Look.Cyan, delegate { Tell(new { t = "code" }); });
 		local = Look.Button("Open in this PC's browser", Look.Text, delegate { Tell(new { t = "local" }); });
 		copy = Look.Button("Copy the link instead", Look.Text, delegate { if (link != null) Copy(link); });
@@ -301,6 +310,7 @@ sealed class MainWindow : Form
 		all.Controls.Add(status);
 		problem.Visible = false;
 		all.Controls.Add(problem);
+		if (!Tunnels) about.Text = "Use EDGEkit in this PC's browser, with the EDGE tools. Open my EDGEkit on edgemods.ai comes here too, and asks you first.\n\nIt runs on this PC only: no other device can get in.";
 		all.Controls.Add(about);
 		all.Controls.Add(warning);
 		code.Controls.Add(qr);
@@ -320,9 +330,9 @@ sealed class MainWindow : Form
 		tray.MouseClick += delegate(object s, MouseEventArgs e) { if (e.Button == MouseButtons.Left) ShowUp(); };
 		tray.BalloonTipClicked += delegate { ShowUp(); };
 		tray.ContextMenuStrip.Items.Add("Open", null, delegate { ShowUp(); });
-		var toggle = tray.ContextMenuStrip.Items.Add("Turn on", null, delegate { if (agent == null) TurnOn(); else TurnOff("Off"); });
+		var toggle = tray.ContextMenuStrip.Items.Add(OffAction, null, delegate { if (agent == null) { if (Tunnels) TurnOn(); else OpenHere(); } else TurnOff("Off"); });
 		tray.ContextMenuStrip.Items.Add("Exit", null, delegate { Quit(); });
-		tray.ContextMenuStrip.Opening += delegate { toggle.Text = agent == null ? "Turn on" : "Turn off"; };
+		tray.ContextMenuStrip.Opening += delegate { toggle.Text = agent == null ? OffAction : "Turn off"; };
 		countdown.Tick += delegate { Countdown(); };
 		CreateHandle(); // messages are passed to this thread through it, window shown or not
 		Draw("Off", new object[0]);
@@ -481,8 +491,8 @@ sealed class MainWindow : Form
 		status.Text = text;
 		status.ForeColor = on ? Look.Cyan : Look.Text;
 		about.Visible = agent == null;
-		warning.Visible = agent == null;
-		power.Text = agent == null ? "Turn on" : "Turn off";
+		warning.Visible = agent == null && Tunnels;
+		power.Text = agent == null ? OffAction : "Turn off";
 		connect.Visible = on && !hereOnly; // on this PC only there is no address for a device
 		local.Visible = on;
 		tray.Text = "EDGEkit Remote: " + (agent == null ? "off" : on ? "on" : "starting");

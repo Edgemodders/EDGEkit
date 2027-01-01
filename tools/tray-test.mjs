@@ -1,6 +1,6 @@
 // EDGEkit Remote's tray program, tested by pressing its real buttons on a hidden desktop (tray-test-desk.ps1), with the
 // real agent and server, and a device played by this script through the gate. No internet: --test-tunnel.
-//   node tools/tray-test.mjs <tray folder> <server folder> <work folder>
+//   node tools/tray-test.mjs <tray folder> <server folder> <work folder> [--here-only]
 import { execFileSync, spawn } from 'node:child_process';
 import { webcrypto } from 'node:crypto';
 import { existsSync, mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs';
@@ -10,6 +10,9 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const [tray, server, work] = process.argv.slice(2);
+// --here-only: a build without TUNNELS (build-tray.mjs test-here), the first release's this-PC-only window.
+const hereOnly = process.argv.includes('--here-only');
+const OFF = hereOnly ? "Open in this PC's browser" : 'Turn on';
 const LOADER = 'https://remote.edgemodders.ai';
 const HOSTS = ['tray-test-one.trycloudflare.com', 'tray-test-two.trycloudflare.com'];
 const sleep = (ms) => new Promise((f) => setTimeout(f, ms));
@@ -92,12 +95,12 @@ const started = Date.now();
 try {
   await act('start');
   let s = await seen((x) => win(x, MAIN), 15000);
-  check('it opens turned off', names(win(s, MAIN)).includes('Turn on') && !names(win(s, MAIN)).includes('Connect a device'), win(s, MAIN)?.texts.slice(1, 2).join(''));
+  check('it opens turned off', names(win(s, MAIN)).includes(OFF) && !names(win(s, MAIN)).includes('Connect a device') && (hereOnly ? !names(win(s, MAIN)).includes('Turn on') && !win(s, MAIN).texts.some((t) => /Cloudflare|Preview:/.test(t)) : true), win(s, MAIN)?.texts.slice(1, 2).join(''));
   check('off means nothing runs', listening() === 0 && nodes() === 0, `${listening()} ports, ${nodes()} server programs`);
   await act('shot', { window: MAIN, file: 'tray-off.png' });
   const again = await act('again', { with: 'edgekit-remote://turn-on?allow=all' });
   s = await act('see');
-  check('a link or a second start opens the window and does no more', again.ended && s.windows.length === 1 && names(win(s, MAIN)).includes('Turn on') && listening() === 0);
+  check('a link or a second start opens the window and does no more', again.ended && s.windows.length === 1 && names(win(s, MAIN)).includes(OFF) && listening() === 0);
 
   // R3, Open my EDGEkit: edgekit-remote://open asks at the PC; only Allow starts it, on this PC only, and opens the browser.
   const OPEN = 'EDGEkit Remote: open EDGEkit?';
@@ -123,11 +126,23 @@ try {
   }) : null;
   check('the one-time address answers on this PC', entered && entered.code < 500, `HTTP ${entered?.code}`);
   await act('press', { window: MAIN, button: 'Turn off' });
-  s = await seen((x) => names(win(x, MAIN)).includes('Turn on'), 6000);
+  s = await seen((x) => names(win(x, MAIN)).includes(OFF), 6000);
   await sleep(500);
   rmSync(opened, { force: true });
   check('Turn off after it: nothing is left', listening() === 0 && nodes() === 0, `${listening()} ports, ${nodes()} server programs`);
 
+  if (hereOnly) {
+    // The first release: this PC only. Its own button is the PC deciding, so it asks nothing and opens the browser.
+    await act('press', { window: MAIN, button: OFF });
+    for (const end = Date.now() + 30000; !existsSync(opened) && Date.now() < end;) await sleep(200);
+    s = await seen((x) => names(win(x, MAIN)).includes('Turn off'), 5000);
+    check("here only: its own button opens this PC's browser at once, with no device code", /\.localhost:\d+\/-edgekit\/enter#/.test(existsSync(opened) ? readFileSync(opened, 'utf8') : '') && !win(s, OPEN) && !names(win(s, MAIN)).includes('Connect a device') && !names(win(s, MAIN)).includes('Turn on'), `${names(win(s, MAIN)).join(' | ')}; "${win(s, MAIN)?.texts[1]}"`);
+    await act('shot', { window: MAIN, file: 'tray-here-on.png' });
+    await act('press', { window: MAIN, button: 'Turn off' });
+    await seen((x) => names(win(x, MAIN)).includes(OFF), 6000);
+    await sleep(500);
+    check('here only: Turn off leaves nothing', listening() === 0 && nodes() === 0, `${listening()} ports, ${nodes()} server programs`);
+  } else {
   await act('press', { window: MAIN, button: 'Turn on' });
   s = await seen((x) => names(win(x, MAIN)).includes('Connect a device'), 30000);
   check('Turn on', names(win(s, MAIN)).includes('Turn off') && listening() >= 2, `${names(win(s, MAIN)).join(' | ')}; "${win(s, MAIN).texts[1]}"`);
@@ -187,6 +202,7 @@ try {
   await sleep(800);
   check('if the tray program is ended, everything ends with it', before > 1 && nodes() === 0 && listening() === 0, `${before} server programs before, ${nodes()} after`);
   await act('start');
+  }
   await seen((x) => win(x, MAIN), 10000);
   await act('close', { window: MAIN });
   s = await seen((x) => !x.running, 4000);
