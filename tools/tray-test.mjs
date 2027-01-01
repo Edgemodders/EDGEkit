@@ -17,11 +17,17 @@ const results = [];
 const check = (what, ok, seen = '') => { results.push(!!ok); console.log(`${ok ? 'PASS' : 'FAIL'} ${what}${seen === '' ? '' : `: ${seen}`}`); };
 const freePort = () => new Promise((done) => { const s = net.createServer().listen(0, '127.0.0.1', () => { const { port } = s.address(); s.close(() => done(port)); }); });
 
+// It clears only a work folder of its own: one it makes now, or one that carries its mark (the owner's folder rule).
+if (existsSync(work) && !existsSync(join(work, '.tray-test'))) throw new Error(`${work} exists and is not this test's work folder: give a new one`);
 rmSync(work, { recursive: true, force: true });
 mkdirSync(work, { recursive: true });
+writeFileSync(join(work, '.tray-test'), 'made by tools/tray-test.mjs\n');
 const ports = [await freePort(), await freePort()];
 const more = `--data "${join(work, 'data')}" --settings "${join(work, 'none.json')}" --test-tunnel ${HOSTS.join(',')} --port ${ports[0]} --webview-port ${ports[1]}`;
 writeFileSync(join(work, 'args.txt'), `--server "${server}" --agent-args "${more.replaceAll('"', '\\"')}"`);
+// A test build writes the address it would open here, instead of opening the PC's real browser (Open my EDGEkit, R3).
+const opened = join(work, 'opened.txt');
+process.env.EDGEKIT_REMOTE_TEST_OPENED = opened;
 const desk = spawn('powershell', ['-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', join(dirname(fileURLToPath(import.meta.url)), 'tray-test-desk.ps1'), '-Work', work, '-Exe', join(tray, 'EDGEkitRemote.exe'), '-ArgsFile', join(work, 'args.txt')], { stdio: 'inherit', windowsHide: true });
 
 let n = 0;
@@ -92,6 +98,35 @@ try {
   const again = await act('again', { with: 'edgekit-remote://turn-on?allow=all' });
   s = await act('see');
   check('a link or a second start opens the window and does no more', again.ended && s.windows.length === 1 && names(win(s, MAIN)).includes('Turn on') && listening() === 0);
+
+  // R3, Open my EDGEkit: edgekit-remote://open asks at the PC; only Allow starts it, on this PC only, and opens the browser.
+  const OPEN = 'EDGEkit Remote: open EDGEkit?';
+  await act('again', { with: 'edgekit-remote://open' });
+  s = await seen((x) => win(x, OPEN), 5000);
+  const o = win(s, OPEN);
+  check('Open my EDGEkit asks at the PC first, Deny focused, Allow waiting', o && o.buttons.find((b) => b.name === 'Allow')?.on === false && o.buttons.find((b) => b.name === 'Deny')?.focus === true && listening() === 0 && nodes() === 0, o?.texts.slice(0, 2).join(' | '));
+  await act('shot', { window: OPEN, file: 'tray-open-ask.png' });
+  await act('press', { window: OPEN, button: 'Deny' });
+  await sleep(700);
+  s = await act('see');
+  check('Deny: nothing starts and nothing opens', !win(s, OPEN) && listening() === 0 && nodes() === 0 && !existsSync(opened));
+  await act('again', { with: 'edgekit-remote://open' });
+  await seen((x) => win(x, OPEN)?.buttons.find((b) => b.name === 'Allow')?.on, 6000);
+  await act('press', { window: OPEN, button: 'Allow' });
+  for (const end = Date.now() + 30000; !existsSync(opened) && Date.now() < end;) await sleep(200);
+  s = await seen((x) => names(win(x, MAIN)).includes('Turn off'), 5000);
+  const url = existsSync(opened) ? readFileSync(opened, 'utf8') : '';
+  check('Allow: on this PC only, no device code, and the browser gets the one-time address', /^http:\/\/[a-z0-9]+\.localhost:\d+\/-edgekit\/enter#[\w-]+$/.test(url) && !names(win(s, MAIN)).includes('Connect a device') && /this PC only/.test(win(s, MAIN)?.texts[1] ?? ''), `"${win(s, MAIN)?.texts[1]}"; ${url.replace(/#.*/, '#<key>')}`);
+  const entered = url ? await new Promise((done) => {
+    const u = new URL(url);
+    request({ host: '127.0.0.1', port: Number(u.port), method: 'GET', path: u.pathname, headers: { host: u.host } }, (res) => { res.resume(); done({ code: res.statusCode }); }).on('error', () => done(null)).end();
+  }) : null;
+  check('the one-time address answers on this PC', entered && entered.code < 500, `HTTP ${entered?.code}`);
+  await act('press', { window: MAIN, button: 'Turn off' });
+  s = await seen((x) => names(win(x, MAIN)).includes('Turn on'), 6000);
+  await sleep(500);
+  rmSync(opened, { force: true });
+  check('Turn off after it: nothing is left', listening() === 0 && nodes() === 0, `${listening()} ports, ${nodes()} server programs`);
 
   await act('press', { window: MAIN, button: 'Turn on' });
   s = await seen((x) => names(win(x, MAIN)).includes('Connect a device'), 30000);

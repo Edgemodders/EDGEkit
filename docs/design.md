@@ -331,7 +331,7 @@ The proposal was: **shared**, one module for the tunnel keeper (`cloudflared` at
 
 | Slice | EDGEkit's part |
 |---|---|
-| **S3, Open my EDGEkit** | A link EDGEkit registers. Proposed name: `edgekit://remote/open` (EDGEkit's link scheme is `edgekit`; its own workbench code takes the `remote` part). Any web page can open such a link, so EDGEkit asks at the PC before it starts anything, and sends nothing back to the page. **A link works only on a computer with EDGEkit installed.** From the PC's own browser, EDGEkit opens `http://127.0.0.1:<port>` with a one-time key. From another device the link does nothing, so there My PCs (S4) is the way in. To confirm with EDGEmods |
+| **S3, Open my EDGEkit** | Built as `edgekit-remote://open` (see "R3 as built"). First proposed: a link EDGEkit registers, `edgekit://remote/open` (EDGEkit's link scheme is `edgekit`; its own workbench code takes the `remote` part). Any web page can open such a link, so EDGEkit asks at the PC before it starts anything, and sends nothing back to the page. **A link works only on a computer with EDGEkit installed.** From the PC's own browser, EDGEkit opens `http://127.0.0.1:<port>` with a one-time key. From another device the link does nothing, so there My PCs (S4) is the way in. To confirm with EDGEmods |
 | **S4, My PCs** | The host makes a key of its own, registers the PC once with the player's EDGEmods sign-in, and reports each new tunnel address signed with that key. EDGEmobile asked that an entry also work with no account, and that a phone read its PC's entry with its pairing key (EDGEmobile#3); EDGEkit needs the same design |
 | **S5, the password** | EDGEkit's. The rules EDGEmods proposes fit: off by default, a scrypt hash on the PC only, at least 12 characters, waits after wrong tries and shut after 20 in a day, a tray notice for each sign-in, 12-hour sessions. Recommended: the authenticator code (TOTP) required, as a paired device needs Allow at the PC and a password alone does not. The owner's call |
 
@@ -346,7 +346,7 @@ Each ends with a test, and the phases that let anything in from outside end with
 | **R0 Server** | The server built in EDGEkit's checkout and in the release workflow, with every patch; the webview origin; its own folders; the settings copy; its size measured | On the PC, in a browser at `127.0.0.1` with the token: EDGEkit's name and theme, the EDGE extensions on the player's real library and game, no Copilot, no request to Microsoft's CDN |
 | **R1 Agent and pairing** | The agent with its tray icon, its install through EDGEkit's installer, the gatekeeper, tunnel and pairing copied from EDGEmobile, the commands, sessions and notices | From a laptop and a tablet: pairing with Allow, back by key after a tunnel restart, Disconnect, Stop |
 | **R2 Lifecycle** | Restart to Update with the host running; the host after the window closes; the firewall | An update finishes with remote control on, and remote control comes back after it |
-| **R3** | The `edgekit://remote/open` link (S3) | Open my EDGEkit on edgemods.ai, in the PC's own browser |
+| **R3** | The `edgekit-remote://open` link (S3; first proposed as `edgekit://remote/open`, changed 2027-01-01 so it works with EDGEkit Remote installed alone) | Open my EDGEkit on edgemods.ai, in the PC's own browser |
 | **R4** | My PCs (S4), with EDGEmods | A paired device finds the PC from outside the home with no scan |
 | **R5** | The password and authenticator code (S5) | A device never paired gets in with the password and code, and the limits hold |
 
@@ -432,6 +432,24 @@ Checked again the same day by the same reviewer, against the fixed code: 11 of t
 **A firewall that blocks programs by default** (the owner's does) stops `cloudflared` the first time, and the window says so: allow it, then turn it on again. One rule for each place and version.
 
 **Not done yet:** the connecting page on its address; a phone or another PC; other browsers; the tray icon itself and its notices seen by a person (the hidden desktop has no taskbar); the link scheme's registration; its install by EDGEkit's installer; sign-ins that come back from another site (the session cookie does not go with them; GitHub's one-time code does not need it); the commands in the Command Palette; the PC asleep or offline.
+
+### R3 as built
+
+Asked by EDGEmods' session with the owner's yes in its chat (2027-01-01; plan on [#10](https://github.com/Edgemodders/EDGEkit/issues/10#issuecomment-8273140107)): **Open my EDGEkit** on edgemods.ai/editor opens the player's own EDGEkit, served by EDGEkit Remote, in the PC's own browser. On the `remote` branch, 2027-01-01.
+
+| Part | As built |
+|---|---|
+| The link | `edgekit-remote://open`, EDGEkit Remote's own scheme, so it works with EDGEkit Remote installed alone. Compared whole (case aside, a closing `/` allowed); nothing in it is read. A released build reads no other argument; any other text only opens the window, as before |
+| Reaching the running one | A second start with the link sets the event `Local\EDGEkitRemoteOpen` and ends; without it, `Local\EDGEkitRemoteShow` as before |
+| The question | "Open EDGEkit in this PC's browser? A web page asked for it. Allow only if you just chose Open my EDGEkit. It opens on this PC only: no other device can get in this way." Deny has the focus, Escape and closing deny, Allow can be pressed after 1.5 s. A second link while it shows only brings it forward |
+| After Allow | Off: the agent starts with `--local` (no tunnel, no device code: **Connect a device** stays hidden), and once on, its `{ t: 'local' }` one-time address opens in the default browser. Already on: only the address opens. Starting as administrator is still refused |
+| What it never does | Send anything back to the page, open a tunnel, allow a device, set an option |
+
+| Test | Result, 2027-01-01 |
+|---|---|
+| `tools/tray-test.mjs` with the new steps (a test build writes the address to a file instead of opening the PC's browser, `EDGEKIT_REMOTE_TEST_OPENED`): the question first with Deny focused and Allow waiting, nothing running; Deny starts nothing; Allow starts it on this PC only, no device code, the one-time address answers (HTTP 200); Turn off leaves nothing | 22 of 22 (the first run stopped at an older step with no answer from the hidden desktop's helper, a stray tray program left behind and stopped; the second run passed whole) |
+
+The test now refuses a work folder that exists without its mark (the owner's folder rule). **Not done yet for R3:** the scheme's registration and the install (R1's installer steps), a release carrying it, and the owner's hand test: on the PC's own browser, edgemods.ai/editor › Open my EDGEkit › Allow at the PC › EDGEkit in the tab with the EDGE tools.
 
 ### Remote control: decisions
 

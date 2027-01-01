@@ -4,7 +4,11 @@
 // C# 5 on .NET Framework 4.8, which Windows 10 and 11 have: tools/build-tray.mjs compiles it with Windows' own csc.exe.
 // Beside EDGEkitRemote.exe: agent.mjs and its files, and server\ (the editor's server, with the node.exe that runs both).
 //   EDGEkitRemote.exe [a link of ours]     opens the window. A link can do only that: never turn it on, never allow.
-//   A test build (TEST) also takes --server <folder> --agent-args "<...>"; the released one reads no argument at all,
+//   EDGEkitRemote.exe edgekit-remote://open   (R3, "Open my EDGEkit" on edgemods.ai): asks at the PC, Deny focused,
+//   and only after Allow opens EDGEkit in this PC's browser, starting it on this PC only (no tunnel) if it was off.
+//   The link is compared whole; nothing in it is read, nothing goes back to the page, and it never opens a tunnel or
+//   allows a device.
+//   A test build (TEST) also takes --server <folder> --agent-args "<...>"; the released one reads no other argument,
 //   because a link may hold anything.
 using System;
 using System.Collections.Generic;
@@ -28,19 +32,34 @@ using System.Windows.Forms;
 
 static class Program
 {
+	/// <summary>Open my EDGEkit's link, compared whole (case aside). Any other text is only a reason to open the window.</summary>
+	static readonly string[] OpenLinks = { "edgekit-remote://open", "edgekit-remote://open/" };
+
+	static bool WantsOpen(string[] args)
+	{
+#if TEST
+		return args.Any(a => OpenLinks.Contains(a.Trim(), StringComparer.OrdinalIgnoreCase)); // a test build has its options too
+#else
+		return args.Length == 1 && OpenLinks.Contains(args[0].Trim(), StringComparer.OrdinalIgnoreCase);
+#endif
+	}
+
 	[STAThread]
 	static void Main(string[] args)
 	{
-		bool first;
+		bool first, opening = WantsOpen(args);
 		using (var one = new Mutex(true, "Local\\EDGEkitRemote", out first))
 		using (var show = new EventWaitHandle(false, EventResetMode.AutoReset, "Local\\EDGEkitRemoteShow"))
+		using (var open = new EventWaitHandle(false, EventResetMode.AutoReset, "Local\\EDGEkitRemoteOpen"))
 		{
-			if (!first) { show.Set(); return; } // the running one opens its window
+			if (!first) { (opening ? open : show).Set(); return; } // the running one opens its window, or asks
 			Application.EnableVisualStyles();
 			Application.SetCompatibleTextRenderingDefault(false);
 			var main = new MainWindow(args);
 			ThreadPool.RegisterWaitForSingleObject(show, delegate { main.BeginInvoke((Action)main.ShowUp); }, null, -1, false);
+			ThreadPool.RegisterWaitForSingleObject(open, delegate { main.BeginInvoke((Action)main.AskOpen); }, null, -1, false);
 			main.ShowUp();
+			if (opening) main.AskOpen();
 			Application.Run();
 			GC.KeepAlive(one);
 		}
@@ -200,6 +219,37 @@ sealed class AskWindow : Form
 	public void Withdraw() { answered = true; Close(); }
 }
 
+/// <summary>Open my EDGEkit's question: a web page asked, so the PC decides. Deny has the focus, closing it denies, and Allow waits a moment.</summary>
+sealed class OpenWindow : Form
+{
+	bool answered;
+	public OpenWindow(Action<bool> answer)
+	{
+		Look.Window(this, "EDGEkit Remote: open EDGEkit?");
+		TopMost = true;
+		MinimizeBox = false;
+		var all = Look.Stack(FlowDirection.TopDown);
+		all.Padding = Look.Pad(22, 18, 22, 14);
+		all.Controls.Add(Look.Label("Open EDGEkit in this PC's browser?", 13f, Look.Yellow, true));
+		all.Controls.Add(Look.Label("A web page asked for it. Allow only if you just chose Open my EDGEkit. It opens on this PC only: no other device can get in this way.", 10f, Look.Text));
+		Action<bool> done = delegate(bool yes) { if (answered) return; answered = true; answer(yes); Close(); };
+		var row = Look.Stack(FlowDirection.LeftToRight);
+		var deny = Look.Button("Deny", Look.Text, delegate { done(false); });
+		var allow = Look.Button("Allow", Look.Yellow, delegate { done(true); });
+		allow.Enabled = false;
+		allow.BackColor = Look.Dim;
+		var wait = new System.Windows.Forms.Timer { Interval = 1500 };
+		wait.Tick += delegate { wait.Dispose(); if (IsDisposed) return; allow.Enabled = true; allow.BackColor = Look.Panel; };
+		Shown += delegate { deny.Focus(); Activate(); wait.Start(); };
+		row.Controls.Add(deny);
+		row.Controls.Add(allow);
+		all.Controls.Add(row);
+		Controls.Add(all);
+		CancelButton = deny;
+		FormClosed += delegate { wait.Dispose(); if (!answered) { answered = true; answer(false); } };
+	}
+}
+
 sealed class MainWindow : Form
 {
 	readonly string server, agentFile, more;
@@ -223,6 +273,9 @@ sealed class MainWindow : Form
 	string state = "off";
 	AskWindow ask;
 	string askId;
+	OpenWindow opening; // Open my EDGEkit's question, while it shows
+	bool openWhenOn; // after Allow: open this PC's browser as soon as it is on
+	bool hereOnly; // started by Open my EDGEkit: this PC only, no tunnel, so no devices
 
 	public MainWindow(string[] args)
 	{
@@ -277,6 +330,22 @@ sealed class MainWindow : Form
 
 	public void ShowUp() { Show(); WindowState = FormWindowState.Normal; Activate(); }
 
+	/// <summary>Open my EDGEkit's link arrived: ask at the PC. A second link while the question shows only brings it forward.</summary>
+	public void AskOpen()
+	{
+		if (opening != null && !opening.IsDisposed) { opening.Activate(); return; }
+		opening = new OpenWindow(delegate(bool yes) { opening = null; if (yes) OpenHere(); });
+		opening.Show();
+	}
+
+	/// <summary>After Allow: this PC's browser, starting it on this PC only if it was off. Never a tunnel, never a device.</summary>
+	void OpenHere()
+	{
+		if (agent == null) { TurnOn(true); if (agent != null) openWhenOn = true; }
+		else if (state == "on") Tell(new { t = "local" });
+		else openWhenOn = true;
+	}
+
 	// Closed while on: it stays in the tray. Closed while off: the program ends.
 	protected override void OnFormClosing(FormClosingEventArgs e)
 	{
@@ -300,15 +369,16 @@ sealed class MainWindow : Form
 
 	void Tell(object message) { if (agent != null) agent.Tell(message); }
 
-	void TurnOn()
+	void TurnOn(bool here = false)
 	{
 		using (var me = WindowsIdentity.GetCurrent())
 			if (new WindowsPrincipal(me).IsInRole(WindowsBuiltInRole.Administrator)) { Draw("EDGEkit Remote was started as administrator, so a connected device would be one too. Close it and start it normally.", new object[0]); return; }
 		int mine = ++run;
 		state = "starting";
+		hereOnly = here;
 		try
 		{
-			agent = new Agent(server, agentFile, more,
+			agent = new Agent(server, agentFile, here ? (more + " --local").Trim() : more,
 				delegate(Dictionary<string, object> m) { BeginInvoke((Action)delegate { if (mine == run) Heard(m); }); },
 				delegate { BeginInvoke((Action)delegate { if (mine == run && agent != null) TurnOff(state == "off" ? status.Text : "Remote control stopped by itself."); }); });
 			Draw("Starting...", new object[0]);
@@ -322,6 +392,8 @@ sealed class MainWindow : Form
 		var old = agent;
 		agent = null;
 		state = "off";
+		openWhenOn = false;
+		hereOnly = false;
 		Withdraw();
 		NoCode();
 		problem.Visible = false;
@@ -339,6 +411,7 @@ sealed class MainWindow : Form
 				state = Str(m, "status");
 				var list = ((System.Collections.IEnumerable)m["devices"]).Cast<object>().ToArray();
 				Draw(Str(m, "text"), list);
+				if (openWhenOn && state == "on") { openWhenOn = false; Tell(new { t = "local" }); }
 				break;
 			case "entered": // nobody signs in silently
 				tray.ShowBalloonTip(5000, "EDGEkit Remote", Str(m, "name") + " is connected to this PC.", ToolTipIcon.None);
@@ -368,7 +441,13 @@ sealed class MainWindow : Form
 				break;
 			case "open":
 				var url = Str(m, "url");
-				if (url != null && Regex.IsMatch(url, "^http://[a-z0-9]+\\.localhost:[0-9]+/-edgekit/enter#[A-Za-z0-9_-]+\\z")) Process.Start(url);
+				if (url == null || !Regex.IsMatch(url, "^http://[a-z0-9]+\\.localhost:[0-9]+/-edgekit/enter#[A-Za-z0-9_-]+\\z")) break;
+#if TEST
+				// A test writes the address down instead of opening the PC's real browser.
+				var note = Environment.GetEnvironmentVariable("EDGEKIT_REMOTE_TEST_OPENED");
+				if (!string.IsNullOrEmpty(note)) { File.WriteAllText(note, url); break; }
+#endif
+				Process.Start(url);
 				break;
 		}
 	}
@@ -404,7 +483,7 @@ sealed class MainWindow : Form
 		about.Visible = agent == null;
 		warning.Visible = agent == null;
 		power.Text = agent == null ? "Turn on" : "Turn off";
-		connect.Visible = on;
+		connect.Visible = on && !hereOnly; // on this PC only there is no address for a device
 		local.Visible = on;
 		tray.Text = "EDGEkit Remote: " + (agent == null ? "off" : on ? "on" : "starting");
 		var old = devices.Controls.Cast<Control>().ToArray();
