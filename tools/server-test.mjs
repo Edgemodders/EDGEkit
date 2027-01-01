@@ -8,7 +8,7 @@
 // Needs openssl (Git has it) and Chrome. The two can run at the same time, with a work folder each.
 import { execFileSync, spawn } from 'node:child_process';
 import { X509Certificate, createHash } from 'node:crypto';
-import { mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { request } from 'node:http';
 import { createServer as createTls } from 'node:https';
 import net from 'node:net';
@@ -26,6 +26,10 @@ const check = (what, ok, seen) => { results.push(!!ok); console.log(`${ok ? 'PAS
 async function until(fn, ms = 20000) { const end = Date.now() + ms; let v; while (Date.now() < end) { try { v = await fn(); if (v) return v; } catch { /* not yet */ } await sleep(150); } return v; }
 const freePort = () => new Promise((done) => { const s = net.createServer().listen(0, '127.0.0.1', () => { const { port } = s.address(); s.close(() => done(port)); }); });
 
+// It clears folders only inside a work folder of its own: one it makes now, or one with its mark (the owner's folder rule).
+if (existsSync(work) && !existsSync(join(work, '.server-test'))) throw new Error(`${work} exists and is not this test's work folder: give a new one`);
+mkdirSync(work, { recursive: true });
+writeFileSync(join(work, '.server-test'), 'made by tools/server-test.mjs\n');
 for (const d of ['project', 'library', 'game/bin/x64']) mkdirSync(join(work, d), { recursive: true });
 rmSync(join(work, 'chrome'), { recursive: true, force: true });
 mkdirSync(join(work, 'data'), { recursive: true });
