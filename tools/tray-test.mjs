@@ -223,7 +223,8 @@ try {
   await act('press', { window: OPEN, button: 'Allow' });
   for (const end = Date.now() + 30000; !existsSync(opened) && Date.now() < end;) await sleep(200);
   s = await act('see');
-  check('Allow: the browser gets the address, and still no main window', existsSync(opened) && s.running && !win(s, MAIN) && !win(s, OPEN) && listening() >= 2, s.windows.map((w) => w.title).join(' | ') || 'no window');
+  const parts = { opened: existsSync(opened), running: s.running, main: !!win(s, MAIN), question: !!win(s, OPEN), ports: listening() };
+  check('Allow: the browser gets the address, and still no main window', parts.opened && parts.running && !parts.main && !parts.question && parts.ports >= 2, JSON.stringify(parts));
   writeFileSync(join(work, 'args.txt'), plainArgs);
   rmSync(opened, { force: true });
   await act('again', { with: 'x' }); // the Start menu's way back to the window
