@@ -58,8 +58,8 @@ static class Program
 			var main = new MainWindow(args);
 			ThreadPool.RegisterWaitForSingleObject(show, delegate { main.BeginInvoke((Action)main.ShowUp); }, null, -1, false);
 			ThreadPool.RegisterWaitForSingleObject(open, delegate { main.BeginInvoke((Action)main.AskOpen); }, null, -1, false);
-			main.ShowUp();
-			if (opening) main.AskOpen();
+			// Started by Open my EDGEkit's link: only the question, with no main window behind it (the owner, 2027-01-02).
+			if (opening) main.AskOpen(); else main.ShowUp();
 			Application.Run();
 			GC.KeepAlive(one);
 		}
@@ -344,7 +344,17 @@ sealed class MainWindow : Form
 	public void AskOpen()
 	{
 		if (opening != null && !opening.IsDisposed) { opening.Activate(); return; }
-		opening = new OpenWindow(delegate(bool yes) { opening = null; if (yes) OpenHere(); });
+		opening = new OpenWindow(delegate(bool yes)
+		{
+			opening = null;
+			if (yes)
+			{
+				OpenHere();
+				// With no main window showing, the tray icon is all there is: say where to turn it off.
+				if (!Visible && agent != null) tray.ShowBalloonTip(6000, "EDGEkit Remote is on", "EDGEkit opens in your browser. Turn it off from this icon.", ToolTipIcon.None);
+			}
+			else if (agent == null && !Visible) Quit(); // denied with nothing running and no window: nothing is left
+		});
 		opening.Show();
 	}
 

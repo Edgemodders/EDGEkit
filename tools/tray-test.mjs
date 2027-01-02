@@ -207,6 +207,33 @@ try {
   await act('close', { window: MAIN });
   s = await seen((x) => !x.running, 4000);
   check('closing the window while off ends the program', !s.running);
+
+  // Started by Open my EDGEkit's link: only the question, with no main window behind it (the owner, 2027-01-02).
+  const plainArgs = readFileSync(join(work, 'args.txt'), 'utf8');
+  writeFileSync(join(work, 'args.txt'), `${plainArgs} edgekit-remote://open`);
+  await act('start');
+  s = await seen((x) => win(x, OPEN), 8000);
+  check('a first start by the link shows only the question', win(s, OPEN) && !win(s, MAIN) && nodes() === 0, s.windows.map((w) => w.title).join(' | '));
+  await act('shot', { window: OPEN, file: 'tray-link-only.png' });
+  await act('press', { window: OPEN, button: 'Deny' });
+  s = await seen((x) => !x.running, 5000);
+  check('Deny with nothing running ends the program: nothing is left', !s.running && listening() === 0 && nodes() === 0);
+  await act('start');
+  await seen((x) => win(x, OPEN)?.buttons.find((b) => b.name === 'Allow')?.on, 8000);
+  await act('press', { window: OPEN, button: 'Allow' });
+  for (const end = Date.now() + 30000; !existsSync(opened) && Date.now() < end;) await sleep(200);
+  s = await act('see');
+  check('Allow: the browser gets the address, and still no main window', existsSync(opened) && s.running && !win(s, MAIN) && !win(s, OPEN) && listening() >= 2, s.windows.map((w) => w.title).join(' | ') || 'no window');
+  writeFileSync(join(work, 'args.txt'), plainArgs);
+  rmSync(opened, { force: true });
+  await act('again', { with: 'x' }); // the Start menu's way back to the window
+  s = await seen((x) => names(win(x, MAIN)).includes('Turn off'), 6000);
+  await act('press', { window: MAIN, button: 'Turn off' });
+  await seen((x) => names(win(x, MAIN)).includes(OFF), 6000);
+  await sleep(500);
+  await act('close', { window: MAIN });
+  s = await seen((x) => !x.running, 4000);
+  check('from the Start menu: its window, Turn off, and closing it ends everything', !s.running && listening() === 0 && nodes() === 0);
 } catch (e) { check('the run', false, e.stack); } finally {
   await act('end').catch(() => {});
   console.log(`${results.filter(Boolean).length} of ${results.length} passed in ${((Date.now() - started) / 1000).toFixed(0)} s`);
